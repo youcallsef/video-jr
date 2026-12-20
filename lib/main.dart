@@ -15,6 +15,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:audio_service/audio_service.dart' hide MediaItem;
 import 'package:audio_service/audio_service.dart' as audio show MediaItem;
 import 'package:video_player/video_player.dart';
+import 'package:video_thumbnail/video_thumbnail.dart';
 import 'package:receive_intent/receive_intent.dart' as ri;
 
 Future<void> main() async {
@@ -320,12 +321,13 @@ class RootShell extends StatefulWidget {
   State<RootShell> createState() => _RootShellState();
 }
 
-class _RootShellState extends State<RootShell> {
+class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
   int _index = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     Store.instance.init().then((_) {
       if (mounted) setState(() {});
     });
@@ -336,9 +338,20 @@ class _RootShellState extends State<RootShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     OpenWith.instance.pending.removeListener(_onExternalFile);
     PlayerEngine.instance.removeListener(_onPlayerChanged);
     super.dispose();
+  }
+
+  /// الشاشة بتقفل أو التطبيق بيروح للخلفية: صوت الفيديو بيكمل من الخدمة.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      PlayerEngine.instance.onAppPaused();
+    } else if (state == AppLifecycleState.resumed) {
+      PlayerEngine.instance.onAppResumed();
+    }
   }
 
   /// ملف اتفتح من مدير الملفات — بنشغّله ونفتح المشغل.
@@ -566,10 +579,20 @@ class CoverBox extends StatelessWidget {
           ),
         ],
       ),
-      child: Icon(
-        item.isVideo ? Icons.movie_creation_rounded : Icons.graphic_eq_rounded,
-        size: size * 0.5,
-        color: C.bg,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(size * 0.28),
+        child: ThumbView(
+          item: item,
+          placeholder: Center(
+            child: Icon(
+              item.isVideo
+                  ? Icons.movie_creation_rounded
+                  : Icons.graphic_eq_rounded,
+              size: size * 0.5,
+              color: C.bg,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1126,6 +1149,12 @@ class Store {
     await _p?.setInt('sortMode', v);
   }
 
+  /// التشغيل في الخلفية: صوت التشغيل يكمّل والشاشة مقفولة.
+  bool get backgroundAudio => _p?.getBool('bgAudio') ?? true;
+  Future<void> setBackgroundAudio(bool v) async {
+    await _p?.setBool('bgAudio', v);
+  }
+
   // ---------- مواضع التوقف ----------
   Map<String, int> _positions() {
     final String? raw = _p?.getString('positions');
@@ -1167,6 +1196,35 @@ class Store {
     final Map<String, int> m = _positions();
     m.remove(path);
     await _p?.setString('positions', jsonEncode(m));
+  }
+
+  // ---------- مدد الملفات ----------
+  Map<String, int> durations() {
+    final String? raw = _p?.getString('durations');
+    if (raw == null || raw.isEmpty) return <String, int>{};
+    try {
+      final Map<String, dynamic> m = jsonDecode(raw) as Map<String, dynamic>;
+      final Map<String, int> out = <String, int>{};
+      m.forEach((String k, dynamic v) {
+        out[k] = (v as num).toInt();
+      });
+      return out;
+    } catch (_) {
+      return <String, int>{};
+    }
+  }
+
+  Future<void> saveDurations(Map<String, int> batch) async {
+    if (_p == null || batch.isEmpty) return;
+    final Map<String, int> m = durations();
+    m.addAll(batch);
+    if (m.length > 3000) {
+      final List<String> keys = m.keys.toList();
+      for (int i = 0; i < keys.length - 3000; i++) {
+        m.remove(keys[i]);
+      }
+    }
+    await _p?.setString('durations', jsonEncode(m));
   }
 
   // ---------- آخر ملف ----------
@@ -1321,8 +1379,14 @@ class MediaScanner {
       final Map<Permission, PermissionStatus> st =
           await <Permission>[Permission.videos, Permission.audio]
               .request();
-      final bool media = (st[Permission.videos]?.isGranted ?? false) ||
-          (st[Permission.audio]?.isGranted ?? false);
+      final PermissionStatus? video = st[Permission.videos];
+      final PermissionStatus? audio = st[Permission.audio];
+      // أندرويد 14+ ممكن يدي وصول للملفات المختارة بس (limited)،
+      // وده مقبول: التطبيق يعرض اللي مسموح له بيه بدل ما يبان معطّل.
+      final bool media = (video?.isGranted ?? false) ||
+          (audio?.isGranted ?? false) ||
+          (video?.isLimited ?? false) ||
+          (audio?.isLimited ?? false);
       if (media) return null;
       final PermissionStatus legacy = await Permission.storage.request();
       if (legacy.isGranted) return null;
@@ -1334,6 +1398,19 @@ class MediaScanner {
     } catch (_) {
       return 'denied';
     }
+  }
+
+  /// ملف لازم يتخطى: مخفي، أو رايح لسلة محذوفات أندرويد
+  /// (أندرويد بيسمّي المحذوف «-trashed-<رقم>»).
+  static bool isJunkPath(String path) {
+    final String low = path.toLowerCase();
+    final int cut = low.lastIndexOf('/');
+    final String base = cut >= 0 ? low.substring(cut + 1) : low;
+    if (base.startsWith('.')) return true;
+    if (low.contains('-trashed-')) return true;
+    if (low.contains('/.trashed')) return true;
+    if (low.contains('/.trash')) return true;
+    return false;
   }
 
   static Future<List<MediaItem>> scan({int limit = 4000}) async {
@@ -1363,12 +1440,14 @@ class MediaScanner {
               }
               queue.add(Directory(p));
             } else if (e is File) {
+              if (isJunkPath(p)) continue;
               final bool video = low.endsWith('.mp4');
               final bool audio = low.endsWith('.mp3');
               if (!video && !audio) continue;
               if (!seen.add(p)) continue;
               try {
                 final FileStat st = await e.stat();
+                // صفر بايت أو أصغر من إنه يبقى ملف ميديا سليم.
                 if (st.size < 2048) continue;
                 final int cut = p.lastIndexOf('/');
                 out.add(MediaItem(
@@ -1549,11 +1628,18 @@ class PlayerEngine extends ChangeNotifier {
   double volume = 1.0;
   String? error;
 
+  /// التطبيق في الخلفية؟ بنشغّل صوت الفيديو من خدمة التشغيل وقتها.
+  static bool _appInBackground = false;
+
+  /// الفيديو الحالي شغال صوته بس من خدمة التشغيل (الشاشة مقفولة/التطبيق في الخلفية).
+  bool _videoAudioOnly = false;
+
   VideoPlayerController? get controller => _c;
 
   AudioPlayer get _player => _handler?.player ?? (_fallback ??= AudioPlayer());
 
-  bool get _isAudio => current != null && !current!.isVideo;
+  bool get _isAudio =>
+      _videoAudioOnly || (current != null && !current!.isVideo);
 
   void attachHandler(JrAudioHandler h) {
     _handler = h;
@@ -1591,11 +1677,16 @@ class PlayerEngine extends ChangeNotifier {
     _finished = false;
     position = Duration.zero;
     duration = Duration(milliseconds: item.durationMs);
+    // فيديو والتطبيق في الخلفية؟ صوته بيتشغّل من خدمة التشغيل
+    // بدل ما نفتح شاشة فيديو مش هتتشاف.
+    _videoAudioOnly = item.isVideo &&
+        _appInBackground &&
+        Store.instance.backgroundAudio;
     notifyListeners();
 
     await _disposeController();
 
-    if (item.isVideo) {
+    if (item.isVideo && !_videoAudioOnly) {
       await _openVideo(item, startAtMs);
     } else {
       await _openAudio(item, startAtMs);
@@ -1622,6 +1713,56 @@ class PlayerEngine extends ChangeNotifier {
       return asAudio;
     }
     return item;
+  }
+
+  /// الشاشة اتقفلت أو التطبيق راح للخلفية: الفيديو بيسيب الشاشة
+  /// وصوته بيكمل من خدمة التشغيل، فالإشعار وزراراته بيفضلوا شغالين.
+  Future<void> onAppPaused() async {
+    _appInBackground = true;
+    if (!Store.instance.backgroundAudio) {
+      if (isPlaying) await pause();
+      return;
+    }
+    final MediaItem? cur = current;
+    if (cur == null || !cur.isVideo || _videoAudioOnly) return;
+    if (!isPlaying) return;
+    final int posMs = position.inMilliseconds;
+    _videoAudioOnly = true;
+    await _disposeController();
+    await _openAudio(cur, posMs);
+    notifyListeners();
+  }
+
+  /// رجع للتطبيق: الفيديو بيفتح تاني من نفس اللحظة اللي الصوت واقف عندها.
+  Future<void> onAppResumed() async {
+    _appInBackground = false;
+    if (!_videoAudioOnly) return;
+    final MediaItem? cur = current;
+    _videoAudioOnly = false;
+    if (cur == null) return;
+    final int posMs = position.inMilliseconds;
+    final bool wasPlaying = isPlaying;
+    await _stopAudio();
+    await _openVideo(cur, posMs);
+    if (!wasPlaying) await pause();
+    notifyListeners();
+  }
+
+  Future<void> _stopAudio() async {
+    _posSub?.cancel();
+    _posSub = null;
+    _durSub?.cancel();
+    _durSub = null;
+    _stateSub?.cancel();
+    _stateSub = null;
+    try {
+      if (_handler != null) {
+        await _handler!.stop();
+      } else {
+        await _player.stop();
+      }
+    } catch (_) {}
+    isPlaying = false;
   }
 
   Future<void> _openVideo(MediaItem item, int startAtMs) async {
@@ -1999,6 +2140,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       return;
     }
     final List<MediaItem> items = await MediaScanner.scan();
+    DurationProbe.warm(items);
     final String? lastPath = Store.instance.lastPath;
     MediaItem? last;
     if (lastPath != null) {
@@ -2415,6 +2557,38 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
 // ============================ عناصر مشتركة ============================
 
+bool _notifyAsked = false;
+
+/// أندرويد 13+ محتاج إذن إشعارات، ومن غيره شريط التحكم
+/// في التشغيل مش هيظهر برّه التطبيق.
+Future<void> askNotifyPermission(BuildContext context) async {
+  if (!Platform.isAndroid || _notifyAsked) return;
+  _notifyAsked = true;
+  try {
+    PermissionStatus st = await Permission.notification.status;
+    if (st.isGranted || st.isLimited) return;
+    st = await Permission.notification.request();
+    if (st.isGranted || st.isLimited) return;
+    if (!context.mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      const SnackBar(
+        content: Text(
+          'من غير إذن الإشعارات مش هيظهر شريط التحكم في التشغيل برّه التطبيق. '
+          'تقدر تفتحه من إعدادات التطبيق في أي وقت.',
+        ),
+        duration: Duration(seconds: 5),
+      ),
+    );
+  } catch (_) {}
+}
+
+/// بيقصّر أي رسالة خطأ لسطر واحد قصير ينفع يتعرض للمستخدم.
+String jrShort(Object e) {
+  String s = e.toString().replaceAll('\n', ' ').trim();
+  if (s.length > 90) s = s.substring(0, 90);
+  return s;
+}
+
 void jrToast(BuildContext context, String msg) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 }
@@ -2631,6 +2805,290 @@ class _ResumeCard extends StatelessWidget {
   }
 }
 
+// ==================== صور الغلاف من الفيديو ====================
+
+/// بياخد فريم من أول خمس ثواني من الفيديو، يخزنه في كاش التطبيق،
+/// ويرجّعه من الكاش في المرات الجاية من غير ما يعيد التوليد.
+class ThumbCache {
+  ThumbCache._();
+
+  /// الفريم المستهدف: خمس ثواني من أول الفيديو.
+  static const int frameMs = 5000;
+
+  static final Map<String, String?> _done = <String, String?>{};
+  static final Map<String, Future<String?>> _running =
+      <String, Future<String?>>{};
+
+  /// طابور واحد: صورة واحدة بتتولد في المرة عشان المكتبة تفضل سلسة.
+  static Future<void> _queue = Future<void>.value();
+
+  static Directory? _dir;
+
+  static String keyOf(MediaItem item) {
+    final String seed =
+        '${item.path}|${item.size}|${item.modified.millisecondsSinceEpoch}';
+    int h = 0x811C9DC5;
+    for (final int c in seed.codeUnits) {
+      h ^= c;
+      h = (h * 0x01000193) & 0xFFFFFFFF;
+    }
+    return h.toRadixString(16).padLeft(8, '0');
+  }
+
+  /// المسار لو الصورة اتولدت قبل كده في نفس تشغيل التطبيق.
+  static String? cached(MediaItem item) => _done[keyOf(item)];
+
+  /// بيرجع مسار صورة الغلاف، أو null لو مش ممكن نعملها.
+  static Future<String?> of(MediaItem item) {
+    if (!item.isVideo || item.isContentUri) {
+      return Future<String?>.value(null);
+    }
+    final String key = keyOf(item);
+    if (_done.containsKey(key)) return Future<String?>.value(_done[key]);
+    final Future<String?>? running = _running[key];
+    if (running != null) return running;
+    final Future<String?> job = _enqueue(() => _build(item, key));
+    _running[key] = job;
+    return job;
+  }
+
+  static Future<String?> _enqueue(Future<String?> Function() job) {
+    final Future<String?> result = _queue.then((_) => job());
+    _queue = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  static Future<Directory> _cacheDir() async {
+    final Directory? known = _dir;
+    if (known != null) return known;
+    final Directory d = Directory('${Directory.systemTemp.path}/jr_thumbs');
+    try {
+      if (!await d.exists()) await d.create(recursive: true);
+    } catch (_) {}
+    _dir = d;
+    return d;
+  }
+
+  static Future<String?> _build(MediaItem item, String key) async {
+    final Directory dir = await _cacheDir();
+    final String target = '${dir.path}/$key.jpg';
+    try {
+      final File old = File(target);
+      if (await old.exists() && await old.length() > 256) {
+        _done[key] = target;
+        return target;
+      }
+    } catch (_) {}
+
+    // خمس ثواني هي المطلوب، ولو الفيديو أقصر بنجيب من نصه،
+    // وبعدين فريم أول ثانية، وأخيرًا أول فريم في الفيديو.
+    final int wanted = item.durationMs > 1500
+        ? (item.durationMs ~/ 2 < frameMs ? item.durationMs ~/ 2 : frameMs)
+        : frameMs;
+    final List<int> tries = <int>[wanted, 1000, 0];
+    for (final int ms in tries) {
+      try {
+        final String? out = await VideoThumbnail.thumbnailFile(
+          video: item.path,
+          thumbnailPath: dir.path,
+          imageFormat: ImageFormat.JPEG,
+          maxWidth: 512,
+          quality: 72,
+          timeMs: ms,
+        );
+        if (out == null || out.isEmpty) continue;
+        final File made = File(out);
+        if (!await made.exists()) continue;
+        if (made.path == target) {
+          _done[key] = target;
+          return target;
+        }
+        try {
+          await made.copy(target);
+          try {
+            await made.delete();
+          } catch (_) {}
+          _done[key] = target;
+          return target;
+        } catch (_) {
+          _done[key] = made.path;
+          return made.path;
+        }
+      } catch (_) {
+        continue;
+      }
+    }
+    _done[key] = null;
+    return null;
+  }
+}
+
+// ==================== قراءة مدة الملفات ====================
+
+/// بيقرا مدة كل ملف مرة واحدة، بيحفظها، ويرجّعها بعد كده من الذاكرة
+/// أو من التخزين، عشان الكروت تبقى فيها المدة بدل ما تفضل فاضية.
+class DurationProbe {
+  DurationProbe._();
+
+  static final Map<String, int> _mem = <String, int>{};
+  static final Set<String> _tried = <String>{};
+  static final Map<String, int> _pending = <String, int>{};
+  static Timer? _flush;
+  static bool _hydrated = false;
+
+  /// طابور واحد: ملف واحد بيتقرا في المرة عشان التشغيل ميتعبش.
+  static Future<void> _queue = Future<void>.value();
+
+  static void _hydrateOnce() {
+    if (_hydrated) return;
+    if (Store.instance.prefs == null) return;
+    _hydrated = true;
+    _mem.addAll(Store.instance.durations());
+  }
+
+  static Future<int> of(MediaItem item) {
+    _hydrateOnce();
+    if (item.durationMs > 0) return Future<int>.value(item.durationMs);
+    final int? saved = _mem[item.path];
+    if (saved != null && saved > 0) {
+      item.durationMs = saved;
+      return Future<int>.value(saved);
+    }
+    if (item.isContentUri || _tried.contains(item.path)) {
+      return Future<int>.value(0);
+    }
+    _tried.add(item.path);
+    final Future<int> job = _enqueue(() => _probe(item));
+    return job;
+  }
+
+  /// بيبدأ قراءة أول مجموعة ملفات في الخلفية بعد المسح.
+  static void warm(List<MediaItem> items) {
+    int started = 0;
+    for (final MediaItem it in items) {
+      if (started >= 40) break;
+      if (it.durationMs > 0) continue;
+      started++;
+      of(it);
+    }
+  }
+
+  static Future<int> _enqueue(Future<int> Function() job) {
+    final Future<int> result = _queue.then((_) => job());
+    _queue = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  static Future<int> _probe(MediaItem item) async {
+    // لو في حاجة شغالة بنستنى شوية، عشان ما نعملش تعارض مع المشغل.
+    int waited = 0;
+    while (PlayerEngine.instance.isPlaying && waited < 8000) {
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      waited += 400;
+    }
+    if (PlayerEngine.instance.isPlaying) {
+      _tried.remove(item.path);
+      return 0;
+    }
+    int ms = 0;
+    try {
+      if (item.isVideo) {
+        final VideoPlayerController c =
+            VideoPlayerController.file(File(item.path));
+        try {
+          await c.initialize().timeout(const Duration(seconds: 10));
+          ms = c.value.duration.inMilliseconds;
+        } finally {
+          try {
+            await c.dispose();
+          } catch (_) {}
+        }
+      } else {
+        final AudioPlayer ap = AudioPlayer();
+        try {
+          await ap.setFilePath(item.path).timeout(const Duration(seconds: 10));
+          ms = ap.duration?.inMilliseconds ?? 0;
+        } finally {
+          try {
+            await ap.dispose();
+          } catch (_) {}
+        }
+      }
+    } catch (_) {
+      ms = 0;
+    }
+    if (ms > 0) {
+      _mem[item.path] = ms;
+      item.durationMs = ms;
+      _pending[item.path] = ms;
+      _flush?.cancel();
+      _flush = Timer(const Duration(seconds: 2), () {
+        final Map<String, int> batch = Map<String, int>.from(_pending);
+        _pending.clear();
+        if (batch.isNotEmpty) Store.instance.saveDurations(batch);
+      });
+    }
+    return ms;
+  }
+}
+
+/// بيعرض صورة الغلاف لو موجودة، ولو لسه بتتولد أو مش موجودة
+/// بيعرض placeholder من غير ما يعطّل الواجهة.
+class ThumbView extends StatefulWidget {
+  const ThumbView({super.key, required this.item, this.placeholder});
+  final MediaItem item;
+  final Widget? placeholder;
+
+  @override
+  State<ThumbView> createState() => _ThumbViewState();
+}
+
+class _ThumbViewState extends State<ThumbView> {
+  String? _path;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(ThumbView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.path != widget.item.path) {
+      _path = null;
+      _load();
+    }
+  }
+
+  void _load() {
+    if (!widget.item.isVideo) return;
+    final String? known = ThumbCache.cached(widget.item);
+    if (known != null) {
+      _path = known;
+      return;
+    }
+    ThumbCache.of(widget.item).then((String? p) {
+      if (!mounted || p == null) return;
+      setState(() => _path = p);
+    }).catchError((Object _) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final String? p = _path;
+    final Widget fallback = widget.placeholder ?? const SizedBox.shrink();
+    if (p == null || p.isEmpty) return fallback;
+    return Image.file(
+      File(p),
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      cacheWidth: 512,
+      errorBuilder: (BuildContext ctx, Object err, StackTrace? st) => fallback,
+    );
+  }
+}
+
 class MediaCard extends StatelessWidget {
   const MediaCard({
     super.key,
@@ -2697,16 +3155,42 @@ class MediaCard extends StatelessWidget {
                           ),
                   ),
                   child: Stack(
+                    fit: StackFit.expand,
                     children: <Widget>[
-                      Center(
-                        child: Icon(
-                          item.isVideo
-                              ? Icons.movie_creation_rounded
-                              : Icons.graphic_eq_rounded,
-                          size: 52,
-                          color: C.bg.withValues(alpha: 0.85),
+                      Positioned.fill(
+                        child: ClipRRect(
+                          borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(21)),
+                          child: ThumbView(
+                            item: item,
+                            placeholder: Center(
+                              child: Icon(
+                                item.isVideo
+                                    ? Icons.movie_creation_rounded
+                                    : Icons.graphic_eq_rounded,
+                                size: 52,
+                                color: C.bg.withValues(alpha: 0.85),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
+                      if (item.isVideo)
+                        const IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: <Color>[
+                                  Color(0x00000000),
+                                  Color(0x73000000),
+                                ],
+                                stops: <double>[0.5, 1.0],
+                              ),
+                            ),
+                          ),
+                        ),
                       Positioned(
                         top: 6,
                         left: 6,
@@ -2722,26 +3206,11 @@ class MediaCard extends StatelessWidget {
                           child: Icon(Icons.favorite_rounded,
                               size: 16, color: C.bg),
                         ),
-                      if (dur > 0)
-                        Positioned(
-                          bottom: 7,
-                          right: 8,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: C.bg.withValues(alpha: 0.72),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              fmtDuration(Duration(milliseconds: dur)),
-                              style: const TextStyle(
-                                  fontSize: 10,
-                                  color: C.goldLight,
-                                  fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                        ),
+                      Positioned(
+                        bottom: 7,
+                        right: 8,
+                        child: _DurationBadge(item: item),
+                      ),
                       if (prog > 0)
                         Positioned(
                           bottom: 0,
@@ -2808,6 +3277,59 @@ class MediaCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// شارة المدة: بتظهر أول ما المدة تتقرأ، وبتفضل مخفية قبل كده.
+class _DurationBadge extends StatefulWidget {
+  const _DurationBadge({required this.item});
+  final MediaItem item;
+
+  @override
+  State<_DurationBadge> createState() => _DurationBadgeState();
+}
+
+class _DurationBadgeState extends State<_DurationBadge> {
+  int _ms = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _ms = widget.item.durationMs;
+    if (_ms <= 0) _ask();
+  }
+
+  @override
+  void didUpdateWidget(_DurationBadge oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.path != widget.item.path) {
+      _ms = widget.item.durationMs;
+      if (_ms <= 0) _ask();
+    }
+  }
+
+  void _ask() {
+    DurationProbe.of(widget.item).then((int ms) {
+      if (!mounted || ms <= 0) return;
+      setState(() => _ms = ms);
+    }).catchError((Object _) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_ms <= 0) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: C.bg.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        fmtDuration(Duration(milliseconds: _ms)),
+        style: const TextStyle(
+            fontSize: 10, color: C.goldLight, fontWeight: FontWeight.w700),
       ),
     );
   }
@@ -3565,6 +4087,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   bool _controls = true;
   bool _fullscreen = false;
+  bool _bailing = false;
+  bool _bg = Store.instance.backgroundAudio;
   Timer? _hideTimer;
 
   Duration? _dragTarget;
@@ -3581,6 +4105,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     super.initState();
     _p.addListener(_onTick);
     _restartHideTimer();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) askNotifyPermission(context);
+    });
   }
 
   @override
@@ -3594,6 +4121,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _onTick() {
     if (!mounted) return;
+    final String? err = _p.error;
+    if (err != null && !_bailing) {
+      _bailing = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _bailOut());
+    }
     int idx = -1;
     if (_cues.isNotEmpty) {
       final int ms = _p.position.inMilliseconds;
@@ -3607,6 +4139,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
     setState(() {
       if (idx != _cueIndex) _cueIndex = idx;
     });
+  }
+
+  /// الملف فشل يفتح: بنرجع للمكتبة برسالة واضحة بدل شاشة ميتة.
+  void _bailOut() {
+    if (!mounted) return;
+    final String name = _p.current?.name ?? widget.item.name;
+    final ScaffoldMessengerState? messenger =
+        ScaffoldMessenger.maybeOf(context);
+    final NavigatorState nav = Navigator.of(context);
+    if (nav.canPop()) nav.pop();
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text('مش قادر يشغّل «$name» — يمكن الملف تالف أو اتحرك من مكانه.'),
+        duration: const Duration(seconds: 4),
+      ),
+    );
   }
 
   void _restartHideTimer() {
@@ -4336,19 +4884,24 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: <Widget>[
               _MiniChip(
                 label: '${_p.speed.toStringAsFixed(_p.speed == 1.0 ? 0 : 1)}×',
                 onTap: _speedSheet,
               ),
-              const SizedBox(width: 8),
               _MiniChip(
                 label: _p.repeatLabel,
                 onTap: () => _p.cycleRepeat(),
               ),
-              const SizedBox(width: 8),
+              _MiniChip(
+                label: _bg ? 'خلفية: شغالة' : 'خلفية: مقفولة',
+                active: _bg,
+                onTap: _toggleBackground,
+              ),
               if (item.isVideo)
                 _MiniChip(
                   label: _fullscreen ? 'خروج' : 'شاشة كاملة',
@@ -4359,6 +4912,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ],
       ),
     );
+  }
+
+  void _toggleBackground() {
+    final bool next = !_bg;
+    setState(() => _bg = next);
+    Store.instance.setBackgroundAudio(next);
+    _toast(next
+        ? 'التشغيل في الخلفية اتفعّل — الصوت هيكمّل والشاشة مقفولة.'
+        : 'التشغيل في الخلفية اتقفل — التشغيل هيقف لما تقفل الشاشة.');
+    _restartHideTimer();
   }
 
   Future<void> _speedSheet() async {
@@ -4518,9 +5081,14 @@ class _IconBtn extends StatelessWidget {
 }
 
 class _MiniChip extends StatelessWidget {
-  const _MiniChip({required this.label, required this.onTap});
+  const _MiniChip({
+    required this.label,
+    required this.onTap,
+    this.active = false,
+  });
   final String label;
   final VoidCallback onTap;
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
@@ -4529,13 +5097,18 @@ class _MiniChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.10),
+          color: active
+              ? C.gold.withValues(alpha: 0.22)
+              : Colors.white.withValues(alpha: 0.10),
           borderRadius: BorderRadius.circular(20),
+          border: active
+              ? Border.all(color: C.gold.withValues(alpha: 0.75), width: 1.1)
+              : null,
         ),
         child: Text(label,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 11.5,
-                color: Colors.white,
+                color: active ? C.goldLight : Colors.white,
                 fontWeight: FontWeight.w600)),
       ),
     );
@@ -5574,8 +6147,14 @@ class AiChat {
     return out.isEmpty ? identityAnswer : out;
   }
 
-  /// ترجع null لو التلاتة كلهم فشلوا.
-  static Future<String?> ask(List<Map<String, String>> history) async {
+  static const String endpoint =
+      'https://api.apiaifree.com/v1/chat/completions';
+  static const String model = 'free-ai';
+  static const Duration attemptTimeout = Duration(seconds: 30);
+
+  /// بيسأل APIAIFree بس. لو فشل، بيرجّع سبب واضح بالعربي
+  /// بدل ما يفشل في صمت، ومحاولة تانية تلقائية لو المشكلة مؤقتة.
+  static Future<AiReply> ask(List<Map<String, String>> history) async {
     final List<Map<String, dynamic>> msgs = <Map<String, dynamic>>[
       <String, dynamic>{'role': 'system', 'content': _system},
     ];
@@ -5585,37 +6164,72 @@ class AiChat {
       if (content.trim().isEmpty) continue;
       msgs.add(<String, dynamic>{'role': role, 'content': content});
     }
+    final Map<String, dynamic> body = <String, dynamic>{
+      'model': model,
+      'messages': msgs,
+    };
 
-    // الترتيب حسب اللي شغال فعلاً: APIAIFree أسرع وأثبت، بعده StoneCH،
-    // وبعدهم Pollinations (بيحدد معدل مرة كل 45 ثانية، وبيقع أحيانًا).
-    final List<_Provider> chain = <_Provider>[
-      _Provider(
-        'https://api.apiaifree.com/v1/chat/completions',
-        <String, dynamic>{'model': 'free-ai', 'messages': msgs},
-      ),
-      _Provider(
-        'https://flm.stonech.at/v1/chat/completions',
-        <String, dynamic>{'messages': msgs},
-      ),
-      _Provider(
-        'https://text.pollinations.ai/openai',
-        <String, dynamic>{'model': 'openai', 'messages': msgs},
-      ),
-    ];
+    final AiReply first = await _attempt(body);
+    if (first.text != null || !first.retryable) return first;
+    // محاولة واحدة كمان بعد وقفة قصيرة: أغلب فشل أول مرة بيكون مؤقت.
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    return _attempt(body);
+  }
 
-    for (final _Provider p in chain) {
-      try {
-        final String raw =
-            await _post(p.url, p.body).timeout(const Duration(seconds: 45));
-        final String? text = _extract(raw);
-        if (text != null && text.trim().isNotEmpty) {
-          return tidy(text.trim());
-        }
-      } catch (_) {
-        continue;
+  static Future<AiReply> _attempt(Map<String, dynamic> body) async {
+    try {
+      final String raw = await _post(endpoint, body).timeout(attemptTimeout);
+      final String? text = _extract(raw);
+      if (text == null || text.trim().isEmpty) {
+        return const AiReply(error: 'السيرفر رجّع رد فاضي.', retryable: true);
       }
+      return AiReply(text: tidy(text.trim()));
+    } on AiHttpError catch (e) {
+      return AiReply(
+        error: _httpMessage(e.status),
+        retryable: e.status == 408 || e.status == 429 || e.status >= 500,
+      );
+    } on TimeoutException {
+      return const AiReply(
+        error: 'السيرفر ماردّش في ٣٠ ثانية.',
+        retryable: true,
+      );
+    } on HandshakeException {
+      return const AiReply(
+        error: 'الاتصال بالسيرفر اترفض لأسباب أمان.',
+        retryable: true,
+      );
+    } on SocketException {
+      return const AiReply(
+        error: 'مفيش اتصال بالسيرفر. اتأكد إن النت شغال.',
+        retryable: true,
+        offline: true,
+      );
+    } on HttpException catch (e) {
+      return AiReply(
+        error: 'الاتصال بالسيرفر اتقطع (${e.message}).',
+        retryable: true,
+      );
+    } catch (e) {
+      return AiReply(
+        error: 'خطأ غير متوقع: ${jrShort(e)}',
+        retryable: true,
+      );
     }
-    return null;
+  }
+
+  static String _httpMessage(int status) {
+    if (status == 400) return 'السيرفر رفض شكل الطلب (كود 400).';
+    if (status == 401 || status == 403) {
+      return 'السيرفر رفض الوصول (كود $status).';
+    }
+    if (status == 404) return 'مسار المساعد مش موجود على السيرفر (كود 404).';
+    if (status == 408) return 'السيرفر ماردّش في الوقت (كود 408).';
+    if (status == 429) {
+      return 'السيرفر مزنوق من كتر الطلبات (كود 429). استنى دقيقة وجرّب.';
+    }
+    if (status >= 500) return 'السيرفر نفسه واقع دلوقتي (كود $status).';
+    return 'السيرفر رد بكود $status.';
   }
 
   static Future<String> _post(String url, Map<String, dynamic> body) async {
@@ -5625,11 +6239,14 @@ class AiChat {
       final HttpClientRequest req = await client.postUrl(Uri.parse(url));
       req.headers.contentType = ContentType.json;
       req.headers.set('Accept', 'application/json');
-      req.write(jsonEncode(body));
+      req.headers.set('User-Agent', 'VideoJR/1.0 (Android)');
+      final List<int> payload = utf8.encode(jsonEncode(body));
+      req.headers.contentLength = payload.length;
+      req.add(payload);
       final HttpClientResponse res = await req.close();
       final String text = await res.transform(utf8.decoder).join();
       if (res.statusCode != 200) {
-        throw HttpException('status ${res.statusCode}');
+        throw AiHttpError(res.statusCode, text);
       }
       return text;
     } finally {
@@ -5674,10 +6291,29 @@ class AiChat {
   }
 }
 
-class _Provider {
-  _Provider(this.url, this.body);
-  final String url;
-  final Map<String, dynamic> body;
+/// نتيجة سؤال المساعد: إما نص الرد، أو سبب الفشل بالعربي.
+class AiReply {
+  const AiReply({
+    this.text,
+    this.error,
+    this.retryable = false,
+    this.offline = false,
+  });
+
+  final String? text;
+  final String? error;
+  final bool retryable;
+  final bool offline;
+}
+
+/// خطأ HTTP من السيرفر، شايل الكود والرد عشان نعرف نقول السبب.
+class AiHttpError implements Exception {
+  AiHttpError(this.status, this.body);
+  final int status;
+  final String body;
+
+  @override
+  String toString() => 'AiHttpError($status)';
 }
 
 // ============================ أوامر التشغيل ============================
@@ -5905,10 +6541,6 @@ class ChatSession extends ChangeNotifier {
   ChatSession._();
   static final ChatSession instance = ChatSession._();
 
-  static const String offlineMsg =
-      'مفيش اتصال بالنت. المساعد بس هو اللي محتاج نت — المكتبة والتشغيل والقوائم شغالين عادي. '
-      'وصّل النت وجرّب تاني.';
-
   final List<ChatMsg> msgs = <ChatMsg>[];
   bool busy = false;
   bool offline = false;
@@ -5924,21 +6556,24 @@ class ChatSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// بيبعت الرسالة. بترجع false بس لو الرسالة فاضية أو في رسالة شغالة.
   Future<bool> send(String raw) async {
     final String text = raw.trim();
     if (text.isEmpty || busy) return false;
-    offline = !await JrNet.online();
-    if (offline) {
-      error = offlineMsg;
-      failed = text;
-      notifyListeners();
-      return false;
-    }
+    // الرسالة بتظهر في الشات فورًا قبل أي شبكة، عشان أول إرسال ميتوهش.
     msgs.add(ChatMsg(text, true));
     busy = true;
     error = null;
     failed = null;
+    offline = false;
     notifyListeners();
+    final Timer guard = Timer(const Duration(seconds: 80), () {
+      if (!busy) return;
+      busy = false;
+      error = 'المساعد خد وقت أطول من اللازم وماردّش. جرّب تاني.';
+      failed = text;
+      notifyListeners();
+    });
     try {
       if (pending.isNotEmpty) {
         await _pickPending(text);
@@ -5951,42 +6586,29 @@ class ChatSession extends ChangeNotifier {
           await _ask(text);
         }
       }
-    } catch (_) {
-      error = 'حصلت مشكلة وأنا بنفّذ الطلب. جرّب تاني.';
+    } catch (e) {
+      error = 'حصلت مشكلة وأنا بنفّذ الطلب: ${jrShort(e)}. جرّب تاني.';
       failed = text;
     } finally {
+      guard.cancel();
       busy = false;
       notifyListeners();
     }
     return true;
   }
 
+  /// بيحدّث حالة النت بس، من غير ما يعرض خطأ قبل ما المستخدم يبعت.
   Future<void> refreshOnline() async {
     final bool nowOffline = !await JrNet.online();
-    if (nowOffline == offline) {
-      if (nowOffline && error == null) {
-        error = offlineMsg;
-        notifyListeners();
-      }
-      return;
+    if (nowOffline != offline) {
+      offline = nowOffline;
+      notifyListeners();
     }
-    offline = nowOffline;
-    if (offline) {
-      error = offlineMsg;
-    } else if (error == offlineMsg) {
-      error = null;
-    }
-    notifyListeners();
   }
 
+  /// «جرّب تاني»: بيبعت نفس الرسالة اللي فشلت من غير ما يكرّرها في الشات.
   Future<void> retry() async {
     if (busy) return;
-    offline = !await JrNet.online();
-    if (offline) {
-      error = offlineMsg;
-      notifyListeners();
-      return;
-    }
     final String? t = failed;
     if (t == null) {
       error = null;
@@ -5996,49 +6618,61 @@ class ChatSession extends ChangeNotifier {
     busy = true;
     error = null;
     notifyListeners();
+    final Timer guard = Timer(const Duration(seconds: 80), () {
+      if (!busy) return;
+      busy = false;
+      error = 'المساعد خد وقت أطول من اللازم وماردّش. جرّب تاني.';
+      notifyListeners();
+    });
     try {
       final JrCommand? cmd = JrCmds.parse(t);
       if (cmd != null) {
         final String reply = await _runCommand(cmd);
         msgs.add(ChatMsg(reply, false, system: true));
+        failed = null;
       } else {
         await _ask(t);
       }
-    } catch (_) {
-      error = 'حصلت مشكلة وأنا بنفّذ الطلب. جرّب تاني.';
+    } catch (e) {
+      error = 'حصلت مشكلة وأنا بنفّذ الطلب: ${jrShort(e)}. جرّب تاني.';
       failed = t;
     } finally {
+      guard.cancel();
       busy = false;
       notifyListeners();
     }
   }
 
   Future<void> _ask(String text) async {
-    String? reply;
-    try {
-      if (AiChat.isIdentityQuestion(text)) {
-        reply = AiChat.identityAnswer;
-      } else {
-        final List<Map<String, String>> history = msgs
-            .map((ChatMsg m) => <String, String>{
-                  'role': m.mine ? 'user' : 'assistant',
-                  'content': m.text,
-                })
-            .toList();
-        reply = await AiChat.ask(history)
-            .timeout(const Duration(seconds: 145), onTimeout: () => null);
-      }
-    } catch (_) {
-      reply = null;
+    if (AiChat.isIdentityQuestion(text)) {
+      msgs.add(ChatMsg(AiChat.identityAnswer, false));
+      error = null;
+      failed = null;
+      notifyListeners();
+      return;
     }
-    final String? out = reply;
+    final List<Map<String, String>> history = msgs
+        .map((ChatMsg m) => <String, String>{
+              'role': m.mine ? 'user' : 'assistant',
+              'content': m.text,
+            })
+        .toList();
+    AiReply reply;
+    try {
+      reply = await AiChat.ask(history);
+    } catch (e) {
+      reply = AiReply(error: 'خطأ غير متوقع: ${jrShort(e)}');
+    }
+    final String? out = reply.text;
     if (out == null || out.trim().isEmpty) {
-      error = 'مش قادر أوصل للمساعد دلوقتي. اتأكد من النت وجرّب تاني.';
+      error = 'المساعد مش قادر يرد — ${reply.error ?? "سبب غير معروف"}. جرّب تاني.';
       failed = text;
+      offline = reply.offline;
     } else {
       msgs.add(ChatMsg(out, false));
       error = null;
       failed = null;
+      offline = false;
     }
     notifyListeners();
   }
