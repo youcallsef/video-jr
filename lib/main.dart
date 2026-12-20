@@ -15,11 +15,11 @@ import 'package:just_audio/just_audio.dart';
 import 'package:audio_service/audio_service.dart' hide MediaItem;
 import 'package:audio_service/audio_service.dart' as audio show MediaItem;
 import 'package:video_player/video_player.dart';
-import 'package:video_thumbnail/video_thumbnail.dart';
 import 'package:receive_intent/receive_intent.dart' as ri;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await L10n.load();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.light,
@@ -106,8 +106,11 @@ ThemeData jrTheme() {
       elevation: 0,
       centerTitle: true,
       iconTheme: IconThemeData(color: C.gold),
-      titleTextStyle:
-          TextStyle(color: C.text, fontSize: 18, fontWeight: FontWeight.w800),
+      titleTextStyle: TextStyle(
+          color: C.text,
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          fontFamily: 'Roboto'), // SHOT-HARNESS: headless renderer has no default font
     ),
     textTheme: base.textTheme.apply(bodyColor: C.text, displayColor: C.text),
     dividerColor: C.surface2,
@@ -150,6 +153,268 @@ ThemeData jrTheme() {
       ),
     ),
   );
+}
+
+// ============================ اللغة ============================
+
+/// الواجهة بالعربي أو بالإنجليزي. العربي هو الافتراضي، والاختيار بيتحفظ.
+class L10n {
+  L10n._();
+
+  static final ValueNotifier<bool> english = ValueNotifier<bool>(false);
+
+  static bool get en => english.value;
+
+  static Future<void> load() async {
+    try {
+      await Store.instance.init();
+      english.value = Store.instance.lang == 'en';
+    } catch (_) {
+      english.value = false;
+    }
+  }
+
+  static Future<void> setEnglish(bool v) async {
+    english.value = v;
+    try {
+      await Store.instance.setLang(v ? 'en' : 'ar');
+    } catch (_) {}
+  }
+
+  /// كل نص في الواجهة بالعربي، وبعده المقابل الإنجليزي.
+  static const Map<String, String> table = <String, String>{
+    'المكتبة': 'Library',
+    'القوائم': 'Playlists',
+    'المساعد': 'Assistant',
+    'الإعدادات': 'Settings',
+    'شغّال الآن': 'Playing',
+    'متوقف': 'Paused',
+    'مكتبتك': 'Your library',
+    'كل الفيديو والصوت اللي على تليفونك': 'Every video and audio file on your phone',
+    'التطبيق بيقرا ملفات mp4 و mp3 من ذاكرة الموبايل ويعرضها في بطاقات كبيرة، مع بحث وترتيب ومفضلة و«كمّل اللي بدأته».': 'The app reads the media files on your phone and shows them in cards, with search, sorting, favourites and resume where you left off.',
+    'قوله «شغل فيديو كذا» وهو يشغّله': 'Say play that video and it starts it',
+    'شات ذكي جوه التطبيق بيتحكم في المشغّل: تشغيل بالاسم، وقف، تقديم وترجيع، سرعة، صوت، والملف اللي بعده. وبيفهم بالمايك كمان.': 'A chat inside the app that drives the player: play by name, stop, seek, speed, volume and next file. It listens to your voice too.',
+    'الشكل': 'Look',
+    'أسود وذهبي، بتدرّج بيتحرك': 'Black and gold, with a moving gradient',
+    'واجهة غامقة بتفاصيل ذهبية ناعمة، مشغّل بإيماءات، ترجمة بحجم ولون، وقوائم تشغيل.': 'Dark interface with soft gold details, gesture controls, subtitle size and colour, and playlists.',
+    'تخطي': 'Skip',
+    'ابدأ': 'Start',
+    'التالي': 'Next',
+    'فيديو': 'Video',
+    'صوت': 'Audio',
+    'أخرى': 'Other',
+    'ملف من برّه التطبيق': 'File from another app',
+    '0 م.ب': '0 MB',
+    'الأحدث': 'Newest',
+    'الاسم': 'Name',
+    'الأكبر حجماً': 'Largest',
+    'الأطول': 'Longest',
+    'تكرار الملف': 'Repeat one',
+    'تكرار الكل': 'Repeat all',
+    'بدون تكرار': 'No repeat',
+    'الصيغة دي مش مدعومة على الجهاز': 'This format is not supported on this device',
+    'مش قادر يشغّل الملف ده': 'Cannot play this file',
+    'حصل خطأ في التشغيل': 'Playback error',
+    'كمّل من حيث وقفت': 'Resume where you stopped',
+    'من البداية': 'From the start',
+    'المفضلة': 'Favourites',
+    'استبعاد الصغير': 'Hide small files',
+    'مكتبتي': 'My library',
+    'دوّر على فيديو أو أغنية...': 'Search for a video or a song...',
+    'مفيش فيديوهات هنا': 'No videos here',
+    'مفيش ملفات صوت هنا': 'No audio files here',
+    'مفيش صيغ تانية هنا': 'No other formats here',
+    'افتح التخزين الداخلي وشوف مجلدات الفيديو': 'Open internal storage and look in the video folders',
+    'افتح التخزين الداخلي وشوف مجلدات الصوت': 'Open internal storage and look in the audio folders',
+    'الصيغ القديمة زي avi و wmv و mpg بتظهر هنا': 'Older formats like avi, wmv and mpg show up here',
+    'جرّب تشيل فلتر المفضلة': 'Try removing the favourites filter',
+    'التخزين الداخلي': 'Internal storage',
+    'من غير إذن الإشعارات مش هيظهر شريط التحكم في التشغيل برّه التطبيق. ': 'Without the notification permission the playback controls will not show outside the app. ',
+    'تقدر تفتحه من إعدادات التطبيق في أي وقت.': 'You can turn it on from the app settings at any time.',
+    'محتاج إذن الملفات': 'File permission needed',
+    'الإذن مرفوض. افتح إعدادات التطبيق وفعّل «الصور والفيديو» و«الصوت»، وبعدها ارجع هنا.': 'Permission denied. Open the app settings, allow Photos and videos and Audio, then come back here.',
+    'عشان التطبيق يلاقي الفيديوهات والأغاني على الموبايل.': 'So the app can find the videos and songs on your phone.',
+    'افتح الإعدادات': 'Open settings',
+    'اسمح بالوصول': 'Allow access',
+    'كمّل اللي بدأته': 'Continue what you started',
+    'لسه ما بدأتش': 'Nothing started yet',
+    'تشغيل': 'Play',
+    'شيله من المفضلة': 'Remove from favourites',
+    'ضيفه للمفضلة': 'Add to favourites',
+    'ضيفه لقائمة تشغيل': 'Add to a playlist',
+    'إعادة تسمية': 'Rename',
+    'تفاصيل الملف': 'File details',
+    'حذف من الجهاز': 'Delete from device',
+    'إلغاء': 'Cancel',
+    'تمام': 'OK',
+    'ضيفه لقائمة': 'Add to a playlist',
+    'مفيش قوائم لسه — اعمل واحدة من هنا': 'No playlists yet. Make one here.',
+    'قائمة جديدة': 'New playlist',
+    'اسم القائمة': 'Playlist name',
+    'الاسم الجديد': 'New name',
+    'غيّر': 'Change',
+    'الاسم اتغيّر': 'Name changed',
+    'مش قادر يغيّر الاسم': 'Cannot change the name',
+    'حذف الملف؟': 'Delete the file?',
+    'احذف': 'Delete',
+    'اتحذف': 'Deleted',
+    'مش قادر يمسح الملف': 'Cannot delete the file',
+    'النوع': 'Type',
+    'فيديو mp4': 'Video mp4',
+    'صوت mp3': 'Audio mp3',
+    'الحجم': 'Size',
+    'آخر تعديل': 'Last modified',
+    'المدة': 'Duration',
+    'لسه ما اتشغّلش': 'Not played yet',
+    'المسار': 'Path',
+    'الملف ده مش mp4 ولا mp3': 'This file is neither mp4 nor mp3',
+    'مش قادر يقرا الملف': 'Cannot read the file',
+    'مجلد': 'Folder',
+    'التخزين': 'Storage',
+    'فلتر في المجلد ده...': 'Filter this folder...',
+    'ذاكرة الجهاز': 'Device storage',
+    'التنزيلات': 'Downloads',
+    'الأفلام': 'Movies',
+    'الموسيقى': 'Music',
+    'واتساب': 'WhatsApp',
+    'المجلد فاضي': 'This folder is empty',
+    'الملف فاضي أو صيغته مش مفهومة': 'The file is empty or its format is not understood',
+    'مش قادر يقرا ملف الترجمة': 'Cannot read the subtitle file',
+    'ملف صوتي': 'Audio file',
+    'ترجمة': 'Subtitles',
+    'وقف التشغيل': 'Stop playback',
+    'التبديل لملف تاني': 'Switch to another file',
+    'الملفات اللي بعدها': 'Up next',
+    'تقديم ٣٠ ثانية': 'Forward 30 seconds',
+    'ترجيع ٣٠ ثانية': 'Back 30 seconds',
+    'من الأول': 'From the beginning',
+    'سرعة التشغيل': 'Playback speed',
+    'تحميل ملف ترجمة': 'Load a subtitle file',
+    'شكل الترجمة': 'Subtitle look',
+    'إغلاق الترجمة': 'Turn subtitles off',
+    'مستوى الصوت': 'Volume',
+    'خروج من الشاشة الكاملة': 'Exit fullscreen',
+    'شاشة كاملة': 'Fullscreen',
+    'الترجمة اتشالت': 'Subtitles removed',
+    'الملفات اللي في القائمة': 'Files in the queue',
+    'مفيش ملفات تانية في القائمة': 'No other files in the queue',
+    'تصفح مجلدات الفيديو والصوت': 'Browse video and audio folders',
+    'خلفية: شغالة': 'Background: on',
+    'خلفية: مقفولة': 'Background: off',
+    'خروج': 'Exit',
+    'التشغيل في الخلفية اتفعّل — الصوت هيكمّل والشاشة مقفولة.': 'Background playback is on. The sound keeps going with the screen off.',
+    'التشغيل في الخلفية اتقفل — التشغيل هيقف لما تقفل الشاشة.': 'Background playback is off. Playback stops when the screen locks.',
+    'تم': 'Done',
+    'إنشاء': 'Create',
+    'القوائم والمفضلة': 'Playlists and favourites',
+    'دوس على القلب في أي ملف يتحفظ هنا': 'Tap the heart on any file and it lands here',
+    'اعمل قائمة وسمّيها زي ما تحب': 'Make a playlist and name it whatever you like',
+    'قائمة': 'Playlist',
+    'القائمة فاضية — دوس + عشان تضيف ملفات': 'This playlist is empty. Tap + to add files.',
+    'يسألك قبل ما يبدأ لو فيه موضع محفوظ': 'Asks you before starting when a saved position exists',
+    'شغّل اللي بعده تلقائي': 'Play the next file automatically',
+    'لما الملف يخلص ينتقل للي بعده': 'Moves on to the next file when one ends',
+    'سرعة التشغيل الافتراضية': 'Default playback speed',
+    'لو الملف صوته واطي، ارفع صوت الموبايل نفسه — التطبيق بيشتغل لأقصى مستوى من غير تشويه.': 'If a file sounds quiet, raise the phone volume itself. The app plays at full level without distorting.',
+    'حجم خط الترجمة': 'Subtitle text size',
+    'لون الترجمة': 'Subtitle colour',
+    'استبعاد الملفات الصغيرة': 'Hide small files',
+    'حد الحجم': 'Size limit',
+    'مسح مواضع التوقف': 'Clear resume positions',
+    'بيرجّع كل الملفات للبداية': 'Sends every file back to the start',
+    'اتمسحت': 'Cleared',
+    'مشغّل فيديو وصوت — mp4 و mp3': 'Video and audio player',
+    'المساعد خد وقت أطول من اللازم وماردّش. جرّب تاني.': 'The assistant took too long to answer. Try again.',
+    'مفيش حاجة شغالة دلوقتي.': 'Nothing is playing right now.',
+    'وقفت التشغيل.': 'Stopped.',
+    'حصلت مشكلة في الاتصال': 'There was a connection problem',
+    'مفيش نت دلوقتي. جرّب تاني.': 'No connection right now. Try again.',
+    'مش قادر أرد دلوقتي. جرّب تاني.': 'Cannot answer right now. Try again.',
+    'لسه ما شغّلتش حاجة.': 'You have not played anything yet.',
+    'الملف اللي كنت شغّله مش موجود على الجهاز.': 'The file you played is no longer on the device.',
+    'تمام، لغيت الاختيار.': 'Fine, choice cancelled.',
+    'مفيش ملفات في المكتبة لسه. اضغط تحديث في المكتبة الأول.': 'There are no files in the library yet. Refresh the library first.',
+    'كمّلت التشغيل.': 'Playing again.',
+    'مفيش ملف تاني في القائمة.': 'No other file in the queue.',
+    'مفيش ملف قبل كده في القائمة.': 'No earlier file in the queue.',
+    'كتمت الصوت.': 'Muted.',
+    'مش فاهم الأمر ده.': 'I did not get that command.',
+    'التعرف على الصوت مش متاح على الجهاز ده': 'Voice input is not available on this device',
+    'مش قادر يفتح المايك': 'Cannot open the microphone',
+    'مساعد JR': 'JR assistant',
+    'بيكتب...': 'Typing...',
+    'شات ذكي + يتحكم في المشغّل': 'Smart chat that also drives the player',
+    'مسح المحادثة': 'Clear the chat',
+    'مين انت؟': 'Who are you?',
+    'شغل فيديو': 'Play a video',
+    'كمّل اللي كنت بتسمعه': 'Resume what you were listening to',
+    'اسأل أي حاجة': 'Ask me anything',
+    'اكتب سؤالك، أو قوله «شغل فيديو كذا» وهو يشغّله. المايك شغال كمان.': 'Type your question, or say play that video and it starts it. The mic works too.',
+    'جرّب تاني': 'Try again',
+    'بتسمعك...': 'Listening...',
+    'اكتب رسالتك...': 'Type your message...',
+    'التشغيل': 'Playback',
+    'الصوت': 'Audio',
+    'الترجمة': 'Subtitles',
+    'اتنسخ': 'Copied',
+    'اللغة': 'Language',
+    'واجهة إنجليزية': 'English interface',
+    'بتتحول الواجهة كلها للإنجليزي وتفضل كده بعد ما تقفل التطبيق': 'Switches the whole interface to English and keeps it after you close the app',
+    'أنا مشغل فيديو JR المتطور.': 'I am the Video JR player.',
+    'أهلاً بيك 👋 أنا مساعد JR. قولي عايز تشغّل إيه وأنا أشغّله، أو اسألني أي حاجة.': 'Hey there 👋 I am the JR assistant. Tell me what to play and I will start it, or ask me anything.',
+    'أهلاً يا صاحبي 😄 عامل إيه؟ عندك ملف عايز تشغّله ولا نسأل في حاجة؟': 'Hey 😄 how are you doing? Got a file to play, or just here to chat?',
+    'نوّرت 👋 أنا هنا لو عايز تشغّل فيديو أو أغنية، أو لو حابب نتكلم.': 'Welcome 👋 I am here if you want to play a video or a song, or just to talk.',
+    'أنا تمام الحمد لله 😄 وانت عامل إيه؟ قولي محتاج إيه وأنا معاك.': 'All good here 😄 how about you? Tell me what you need.',
+    'كله تمام، شغال ومستنيك. تحب تشغّل حاجة من مكتبتك؟': 'All good, ready when you are. Want to play something from your library?',
+    'العفو يا صاحبي 🙂 أي حاجة تانية أنا هنا.': 'Any time 🙂 I am here if you need anything else.',
+    'ولا يهمك، تحت أمرك في أي وقت.': 'No worries, anytime.',
+    'سلام يا صاحبي 👋 لو رجعت أنا هنا.': 'See you 👋 I am here when you come back.',
+    'مع السلامة، تصبح على خير 🙂': 'Goodbye, good night 🙂',
+    'تمام 👌 تحب نعمل إيه دلوقتي؟': 'Alright 👌 what shall we do now?',
+    'ماشي، قولي وأنا معاك.': 'Okay, tell me and I am with you.',
+    'وقفت عند {}': 'Stopped at {}',
+    '{} ملف فيديو وصوت على الجهاز': '{} video and audio files on this device',
+    '{} ك.ب': '{} KB',
+    '{} م.ب': '{} MB',
+    '{} ج.ب': '{} GB',
+    'اتضاف لقائمة "{}"': 'Added to the playlist "{}"',
+    'هيتحذف "{}" من ذاكرة الموبايل نهائيًا، ومش هينفع نرجّعه.': '"{}" will be deleted from the phone for good and cannot be brought back.',
+    'الصيغة دي مش مدعومة على الجهاز — «{}». جرّب تحوّلها لـ mp4.': 'This format is not supported on this device: "{}". Try converting it to mp4.',
+    'مش قادر يشغّل «{}» — يمكن الملف تالف أو اتحرك من مكانه.': 'Cannot play "{}". The file may be damaged or moved.',
+    'اتحمّل {} سطر ترجمة': 'Loaded {} subtitle lines',
+    'تكرار: {}': 'Repeat: {}',
+    'المفضلة ({})': 'Favourites ({})',
+    'قوائم التشغيل ({})': 'Playlists ({})',
+    '{} ملف': '{} files',
+    'يخفي مقاطع أقل من {} ك.ب': 'Hides clips under {} KB',
+    'حصلت مشكلة وأنا بنفّذ الطلب: {}. جرّب تاني.': 'Something went wrong while doing that: {}. Try again.',
+    'مش قادر يشغّل «{}».': 'Cannot play "{}".',
+    'شغّلت «{}» من حيث وقفت.': 'Playing "{}" from where you stopped.',
+    'شغّلت «{}».': 'Playing "{}".',
+    'مفيش ملف اسمه «{}» في مكتبتك.': 'No file named "{}" in your library.',
+    'في أكتر من ملف قريب من «{}»، تقصد أنهي واحد؟': 'More than one file matches "{}". Which one did you mean?',
+    'قدّمت {} ثانية.': 'Skipped forward {} seconds.',
+    'رجّعت {} ثانية.': 'Skipped back {} seconds.',
+    'شغّلت اللي بعده: «{}».': 'Playing the next one: "{}".',
+    'رجعت لـ «{}».': 'Back to "{}".',
+    'الصوت بقى {}%.': 'Volume is now {}%.',
+    'السرعة بقت {}×.': 'Speed is now {}x.',
+  };
+}
+
+/// نص الواجهة: العربي زي ما هو، والإنجليزي من الجدول.
+String tr(String ar) {
+  if (!L10n.en) return ar;
+  return L10n.table[ar] ?? ar;
+}
+
+/// نفس الحكاية بس لنص فيه متغيرات: المتغيرات بتتحط مكان {} بالترتيب.
+String trf(String ar, List<Object> args) {
+  String out = L10n.en ? (L10n.table[ar] ?? ar) : ar;
+  for (int i = 0; i < args.length; i++) {
+    out = out.replaceFirst('{}', '${args[i]}');
+  }
+  return out;
 }
 
 /// خلفية سوداء بحركة ذهبية خفيفة — تتكرر في كل الشاشات.
@@ -292,24 +557,30 @@ class JRPlayerApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Video JR',
-      debugShowCheckedModeBanner: false,
-      theme: jrTheme(),
-      locale: const Locale('ar'),
-      supportedLocales: const <Locale>[Locale('ar')],
-      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      builder: (BuildContext context, Widget? child) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: child ?? const SizedBox.shrink(),
+    return ValueListenableBuilder<bool>(
+      valueListenable: L10n.english,
+      builder: (BuildContext ctx, bool en, Widget? _) {
+        return MaterialApp(
+          title: 'Video JR',
+          debugShowCheckedModeBanner: false,
+          theme: jrTheme(),
+          locale: Locale(en ? 'en' : 'ar'),
+          supportedLocales: <Locale>[Locale('ar'), Locale('en')],
+          localizationsDelegates: <LocalizationsDelegate<dynamic>>[
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          builder: (BuildContext context, Widget? child) {
+            return Directionality(
+              textDirection: en ? TextDirection.ltr : TextDirection.rtl,
+              child: child ?? SizedBox.shrink(),
+            );
+          },
+          // من غير const: عشان تغيير اللغة يعيد بناء الشجرة كلها فورًا
+          home: _Bootstrap(),
         );
       },
-      home: const _Bootstrap(),
     );
   }
 }
@@ -390,11 +661,13 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    // من غير const: تغيير اللغة لازم يعيد بناء الشاشات كلها عشان
+    // كل النصوص تتغيّر مرة واحدة من غير ما المستخدم يدوس تاني.
     final List<Widget> screens = <Widget>[
-      const LibraryScreen(),
-      const PlaylistsScreen(),
-      const ChatScreen(),
-      const SettingsScreen(),
+      LibraryScreen(),
+      PlaylistsScreen(),
+      ChatScreen(),
+      SettingsScreen(),
     ];
     return Scaffold(
       body: IndexedStack(index: _index, children: screens),
@@ -411,10 +684,10 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
 
   Widget _buildNavBar() {
     final List<_NavItem> items = <_NavItem>[
-      const _NavItem('المكتبة', Icons.video_library_rounded),
-      const _NavItem('القوائم', Icons.queue_music_rounded),
-      const _NavItem('المساعد', Icons.auto_awesome_rounded),
-      const _NavItem('الإعدادات', Icons.tune_rounded),
+      _NavItem(tr('المكتبة'), Icons.video_library_rounded),
+      _NavItem(tr('القوائم'), Icons.queue_music_rounded),
+      _NavItem(tr('المساعد'), Icons.auto_awesome_rounded),
+      _NavItem(tr('الإعدادات'), Icons.tune_rounded),
     ];
     return Container(
       decoration: const BoxDecoration(
@@ -528,7 +801,7 @@ class MiniPlayer extends StatelessWidget {
                             style: const TextStyle(
                                 fontSize: 13, fontWeight: FontWeight.w600)),
                         Text(
-                          p.isPlaying ? 'شغّال الآن' : 'متوقف',
+                          p.isPlaying ? tr('شغّال الآن') : tr('متوقف'),
                           style: const TextStyle(
                               fontSize: 11, color: C.goldLight),
                         ),
@@ -600,7 +873,7 @@ class CoverBox extends StatelessWidget {
 // ============================ الترحيب الأول ============================
 
 class _WelcomeSlide {
-  const _WelcomeSlide({
+  _WelcomeSlide({
     required this.icon,
     required this.badge,
     required this.title,
@@ -624,27 +897,27 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   final PageController _pc = PageController();
   int _page = 0;
 
-  static const List<_WelcomeSlide> _slides = <_WelcomeSlide>[
+  static List<_WelcomeSlide> _slides = <_WelcomeSlide>[
     _WelcomeSlide(
       icon: Icons.video_library_rounded,
-      badge: 'مكتبتك',
-      title: 'كل الفيديو والصوت اللي على تليفونك',
+      badge: tr('مكتبتك'),
+      title: tr('كل الفيديو والصوت اللي على تليفونك'),
       body:
-          'التطبيق بيقرا ملفات mp4 و mp3 من ذاكرة الموبايل ويعرضها في بطاقات كبيرة، مع بحث وترتيب ومفضلة و«كمّل اللي بدأته».',
+          tr('التطبيق بيقرا ملفات mp4 و mp3 من ذاكرة الموبايل ويعرضها في بطاقات كبيرة، مع بحث وترتيب ومفضلة و«كمّل اللي بدأته».'),
     ),
     _WelcomeSlide(
       icon: Icons.auto_awesome_rounded,
-      badge: 'المساعد',
-      title: 'قوله «شغل فيديو كذا» وهو يشغّله',
+      badge: tr('المساعد'),
+      title: tr('قوله «شغل فيديو كذا» وهو يشغّله'),
       body:
-          'شات ذكي جوه التطبيق بيتحكم في المشغّل: تشغيل بالاسم، وقف، تقديم وترجيع، سرعة، صوت، والملف اللي بعده. وبيفهم بالمايك كمان.',
+          tr('شات ذكي جوه التطبيق بيتحكم في المشغّل: تشغيل بالاسم، وقف، تقديم وترجيع، سرعة، صوت، والملف اللي بعده. وبيفهم بالمايك كمان.'),
     ),
     _WelcomeSlide(
       icon: Icons.diamond_rounded,
-      badge: 'الشكل',
-      title: 'أسود وذهبي، بتدرّج بيتحرك',
+      badge: tr('الشكل'),
+      title: tr('أسود وذهبي، بتدرّج بيتحرك'),
       body:
-          'واجهة غامقة بتفاصيل ذهبية ناعمة، مشغّل بإيماءات، ترجمة بحجم ولون، وقوائم تشغيل.',
+          tr('واجهة غامقة بتفاصيل ذهبية ناعمة، مشغّل بإيماءات، ترجمة بحجم ولون، وقوائم تشغيل.'),
     ),
   ];
 
@@ -708,7 +981,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     const Spacer(),
                     TextButton(
                       onPressed: _isLast ? null : _finish,
-                      child: const Text('تخطي',
+                      child: Text(tr('تخطي'),
                           style: TextStyle(fontSize: 12.5, color: C.muted)),
                     ),
                   ],
@@ -801,7 +1074,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
                 child: _PillButton(
-                  label: _isLast ? 'ابدأ' : 'التالي',
+                  label: _isLast ? tr('ابدأ') : tr('التالي'),
                   filled: true,
                   icon: _isLast ? Icons.play_arrow_rounded : Icons.arrow_back_rounded,
                   onTap: _next,
@@ -838,15 +1111,15 @@ class _BootstrapState extends State<_Bootstrap> {
   @override
   Widget build(BuildContext context) {
     if (!_ready) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: C.bg,
         body: Center(
           child: CircularProgressIndicator(color: C.gold, strokeWidth: 2.4),
         ),
       );
     }
-    if (Store.instance.onboarded) return const RootShell();
-    return const WelcomeScreen();
+    if (Store.instance.onboarded) return RootShell();
+    return WelcomeScreen();
   }
 }
 
@@ -879,6 +1152,113 @@ class _AiMark extends StatelessWidget {
   }
 }
 
+// ==================== الصيغ والتبويبات ====================
+
+/// كل صيغة بتقع في تبويب واحد بس: فيديو، صوت، أو «أخرى».
+enum MediaKind { video, audio, other }
+
+/// قوائم الصيغ اللي المكتبة بتقراها، وكل صيغة في تبويب واحد.
+class MediaFormats {
+  MediaFormats._();
+
+  /// تبويب «فيديو»
+  static const Set<String> videoExt = <String>{
+    'mp4',
+    'm4v',
+    'mov',
+    'mkv',
+    'webm',
+    '3gp',
+    'ts',
+    'flv',
+    'f4v',
+  };
+
+  /// تبويب «صوت»
+  static const Set<String> audioExt = <String>{
+    'mp3',
+    'm4a',
+    'aac',
+    'wav',
+    'flac',
+    'ogg',
+    'opus',
+    'amr',
+    'mka',
+  };
+
+  /// تبويب «أخرى»: صيغ ميديا معروفة بس المشغل مش دايمًا بيعرفها.
+  static const Set<String> otherExt = <String>{
+    'avi',
+    'wmv',
+    'rmvb',
+    'divx',
+    'vob',
+    'mpg',
+    'mpeg',
+    '3g2',
+    'oga',
+    'wma',
+  };
+
+  /// اللي بيتعامل كفيديو لما يتفتح من برّه التطبيق.
+  static const Set<String> playableVideoExt = <String>{
+    ...videoExt,
+    ...otherExt,
+  };
+
+  static const Set<String> allExt = <String>{
+    ...videoExt,
+    ...audioExt,
+    ...otherExt,
+  };
+
+  /// الامتداد بحروف صغيرة، من غير النقطة.
+  static String extOf(String path) {
+    String p = path;
+    final int q = p.indexOf('?');
+    if (q >= 0) p = p.substring(0, q);
+    final int cut = p.lastIndexOf('/');
+    if (cut >= 0) p = p.substring(cut + 1);
+    final int dot = p.lastIndexOf('.');
+    if (dot < 0 || dot == p.length - 1) return '';
+    return p.substring(dot + 1).toLowerCase();
+  }
+
+  static bool isMediaPath(String path) => allExt.contains(extOf(path));
+
+  /// التبويب اللي الملف بيتعرض فيه. أي امتداد مش معروف بيروح «أخرى».
+  static MediaKind kindOfPath(String path) {
+    final String e = extOf(path);
+    if (videoExt.contains(e)) return MediaKind.video;
+    if (audioExt.contains(e)) return MediaKind.audio;
+    return MediaKind.other;
+  }
+
+  static MediaKind kindOf(MediaItem item) {
+    final String e = extOf(item.path);
+    if (e.isNotEmpty) {
+      if (videoExt.contains(e)) return MediaKind.video;
+      if (audioExt.contains(e)) return MediaKind.audio;
+      if (otherExt.contains(e)) return MediaKind.other;
+    }
+    return item.isVideo ? MediaKind.video : MediaKind.audio;
+  }
+
+  static bool isOther(MediaItem item) => kindOf(item) == MediaKind.other;
+
+  static String labelOf(MediaKind k) {
+    switch (k) {
+      case MediaKind.video:
+        return tr('فيديو');
+      case MediaKind.audio:
+        return tr('صوت');
+      case MediaKind.other:
+        return tr('أخرى');
+    }
+  }
+}
+
 class MediaItem {
   MediaItem({
     required this.path,
@@ -902,6 +1282,9 @@ class MediaItem {
 
   /// مسار content:// جاي من تطبيق تاني، مش مسار ملف عادي.
   bool get isContentUri => path.startsWith('content://');
+
+  /// التبويب اللي الملف بيتعرض فيه: فيديو / صوت / أخرى.
+  MediaKind get kind => MediaFormats.kindOf(this);
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'path': path,
@@ -952,31 +1335,8 @@ class OpenWith {
   StreamSubscription<ri.Intent?>? _sub;
   bool _started = false;
 
-  static const Set<String> _videoExt = <String>{
-    'mp4',
-    'mkv',
-    'webm',
-    'mov',
-    '3gp',
-    'avi',
-    'm4v',
-    'ts',
-    'flv',
-    'wmv',
-    'mpg',
-  };
-  static const Set<String> _audioExt = <String>{
-    'mp3',
-    'm4a',
-    'aac',
-    'wav',
-    'ogg',
-    'oga',
-    'opus',
-    'flac',
-    'amr',
-    'wma',
-  };
+  static const Set<String> _videoExt = MediaFormats.playableVideoExt;
+  static const Set<String> _audioExt = MediaFormats.audioExt;
 
   /// بيتنادى مرة واحدة من main(). لو مفيش intent خالص التطبيق بيكمل عادي.
   Future<void> init() async {
@@ -1052,7 +1412,7 @@ class OpenWith {
     final bool? video = _looksVideo(raw, name);
     return MediaItem(
       path: path,
-      name: name.isEmpty ? 'ملف من برّه التطبيق' : name,
+      name: name.isEmpty ? tr('ملف من برّه التطبيق') : name,
       isVideo: video ?? true,
       kindUnknown: video == null,
       size: size,
@@ -1117,6 +1477,11 @@ class Store {
   int get subSize => _p?.getInt('subSize') ?? 20;
   Future<void> setSubSize(int v) async {
     await _p?.setInt('subSize', v);
+  }
+
+  String get lang => _p?.getString('lang') ?? 'ar';
+  Future<void> setLang(String v) async {
+    await _p?.setString('lang', v);
   }
 
   String get subColor => _p?.getString('subColor') ?? 'white';
@@ -1350,15 +1715,15 @@ String fmtDuration(Duration d) {
 }
 
 String fmtSize(int bytes) {
-  if (bytes <= 0) return '0 م.ب';
+  if (bytes <= 0) return tr('0 م.ب');
   final double mb = bytes / (1024 * 1024);
   if (mb < 1) {
-    return '${(bytes / 1024).round()} ك.ب';
+    return trf('{} ك.ب', <Object>[(bytes / 1024).round()]);
   }
   if (mb < 1024) {
-    return '${mb.toStringAsFixed(mb < 10 ? 1 : 0)} م.ب';
+    return trf('{} م.ب', <Object>[mb.toStringAsFixed(mb < 10 ? 1 : 0)]);
   }
-  return '${(mb / 1024).toStringAsFixed(2)} ج.ب';
+  return trf('{} ج.ب', <Object>[(mb / 1024).toStringAsFixed(2)]);
 }
 
 // ============================ قراءة الملفات ============================
@@ -1413,7 +1778,12 @@ class MediaScanner {
     return false;
   }
 
+  /// SHOT-HARNESS ONLY: when set, scan() returns these items instead of
+  /// walking the filesystem (the harness box has no Android storage).
+  static List<MediaItem>? shotOverride;
+
   static Future<List<MediaItem>> scan({int limit = 4000}) async {
+    if (shotOverride != null) return List<MediaItem>.from(shotOverride!);
     final List<MediaItem> out = <MediaItem>[];
     final Set<String> seen = <String>{};
     for (final String root in await _roots()) {
@@ -1441,9 +1811,9 @@ class MediaScanner {
               queue.add(Directory(p));
             } else if (e is File) {
               if (isJunkPath(p)) continue;
-              final bool video = low.endsWith('.mp4');
-              final bool audio = low.endsWith('.mp3');
-              if (!video && !audio) continue;
+              if (!MediaFormats.isMediaPath(p)) continue;
+              final bool video =
+                  MediaFormats.kindOfPath(p) != MediaKind.audio;
               if (!seen.add(p)) continue;
               try {
                 final FileStat st = await e.stat();
@@ -1471,12 +1841,12 @@ class MediaScanner {
   }
 }
 
-const List<String> sortLabels = <String>[
-  'الأحدث',
-  'الاسم',
-  'الأكبر حجماً',
-  'الأطول',
-];
+List<String> get sortLabels => <String>[
+      tr('الأحدث'),
+      tr('الاسم'),
+      tr('الأكبر حجماً'),
+      tr('الأطول'),
+    ];
 
 List<MediaItem> applySort(List<MediaItem> items, int mode) {
   final List<MediaItem> l = List<MediaItem>.from(items);
@@ -1628,6 +1998,9 @@ class PlayerEngine extends ChangeNotifier {
   double volume = 1.0;
   String? error;
 
+  /// الملف اتفتح بصيغة المشغل مش بيعرفها (avi و wmv وغيرهم).
+  bool unsupported = false;
+
   /// التطبيق في الخلفية؟ بنشغّل صوت الفيديو من خدمة التشغيل وقتها.
   static bool _appInBackground = false;
 
@@ -1648,11 +2021,11 @@ class PlayerEngine extends ChangeNotifier {
   String get repeatLabel {
     switch (repeatMode) {
       case 1:
-        return 'تكرار الملف';
+        return tr('تكرار الملف');
       case 2:
-        return 'تكرار الكل';
+        return tr('تكرار الكل');
       default:
-        return 'بدون تكرار';
+        return tr('بدون تكرار');
     }
   }
 
@@ -1674,6 +2047,7 @@ class PlayerEngine extends ChangeNotifier {
     }
     current = item;
     error = null;
+    unsupported = false;
     _finished = false;
     position = Duration.zero;
     duration = Duration(milliseconds: item.durationMs);
@@ -1785,7 +2159,10 @@ class PlayerEngine extends ChangeNotifier {
       isPlaying = true;
       _startTicker();
     } catch (e) {
-      error = 'مش قادر يشغّل الملف ده';
+      unsupported = MediaFormats.kindOf(item) == MediaKind.other;
+      error = unsupported
+          ? tr('الصيغة دي مش مدعومة على الجهاز')
+          : tr('مش قادر يشغّل الملف ده');
       isPlaying = false;
       _c = null;
     }
@@ -1839,7 +2216,7 @@ class PlayerEngine extends ChangeNotifier {
       isPlaying = true;
       _startTicker();
     } catch (e) {
-      error = 'مش قادر يشغّل الملف ده';
+      error = tr('مش قادر يشغّل الملف ده');
       isPlaying = false;
     }
   }
@@ -1857,7 +2234,7 @@ class PlayerEngine extends ChangeNotifier {
     isBuffering = v.isBuffering;
     isPlaying = v.isPlaying;
     if (v.hasError) {
-      error = 'حصل خطأ في التشغيل';
+      error = tr('حصل خطأ في التشغيل');
     }
     notifyListeners();
   }
@@ -2110,6 +2487,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   bool _hideSmall = false;
   int _sortMode = 0;
   MediaItem? _last;
+  int _tab = 0;
 
   @override
   void initState() {
@@ -2160,7 +2538,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
     });
   }
 
-  List<MediaItem> get _visible {
+  /// الفلاتر العامة (مفضلة / استبعاد الصغير / بحث / ترتيب) قبل تقسيم التبويبات.
+  List<MediaItem> get _filtered {
     List<MediaItem> l = _all;
     if (_favOnly) {
       final Set<String> favs = Store.instance.favourites.toSet();
@@ -2178,6 +2557,18 @@ class _LibraryScreenState extends State<LibraryScreen> {
     }
     return applySort(l, _sortMode);
   }
+
+  /// تبويبات المكتبة: فيديو / صوت / أخرى — كل نوع في قايمة لوحده.
+  static List<String> get _tabLabels =>
+      <String>[tr('فيديو'), tr('صوت'), tr('أخرى')];
+
+  MediaKind get _tabKind => MediaKind.values[_tab];
+
+  List<MediaItem> _inTab(List<MediaItem> base, MediaKind k) => base
+      .where((MediaItem e) => MediaFormats.kindOf(e) == k)
+      .toList();
+
+  List<MediaItem> get _visible => _inTab(_filtered, _tabKind);
 
   void _openItem(MediaItem item) {
     final List<MediaItem> q = _visible;
@@ -2205,11 +2596,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       style: const TextStyle(
                           fontSize: 15, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 6),
-                  Text('وقفت عند ${fmtDuration(Duration(milliseconds: saved))}',
+                  Text(trf('وقفت عند {}', <Object>[fmtDuration(Duration(milliseconds: saved))]),
                       style: const TextStyle(fontSize: 13, color: C.goldLight)),
                   const SizedBox(height: 18),
                   _PillButton(
-                    label: 'كمّل من حيث وقفت',
+                    label: tr('كمّل من حيث وقفت'),
                     filled: true,
                     icon: Icons.play_arrow_rounded,
                     onTap: () {
@@ -2219,7 +2610,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ),
                   const SizedBox(height: 10),
                   _PillButton(
-                    label: 'من البداية',
+                    label: tr('من البداية'),
                     filled: false,
                     icon: Icons.restart_alt_rounded,
                     onTap: () {
@@ -2300,7 +2691,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final List<MediaItem> items = _visible;
+    final List<MediaItem> base = _filtered;
+    final List<MediaItem> items = _inTab(base, _tabKind);
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: JRBackground(
@@ -2310,6 +2702,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             children: <Widget>[
               _header(),
               _searchBar(),
+              _tabsBar(base),
               SizedBox(
                 height: 38,
                 child: ListView(
@@ -2317,13 +2710,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   children: <Widget>[
                     _Chip(
-                      label: 'المفضلة',
+                      label: tr('المفضلة'),
                       active: _favOnly,
                       onTap: () => setState(() => _favOnly = !_favOnly),
                     ),
                     const SizedBox(width: 8),
                     _Chip(
-                      label: 'استبعاد الصغير',
+                      label: tr('استبعاد الصغير'),
                       active: _hideSmall,
                       onTap: () {
                         setState(() => _hideSmall = !_hideSmall);
@@ -2375,9 +2768,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const GoldText('مكتبتي', size: 20),
+                GoldText(tr('مكتبتي'), size: 20),
                 const SizedBox(height: 2),
-                Text('${_all.length} ملف فيديو وصوت على الجهاز',
+                Text(trf('{} ملف فيديو وصوت على الجهاز', <Object>[_all.length]),
                     style: const TextStyle(fontSize: 11, color: C.muted)),
               ],
             ),
@@ -2424,8 +2817,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 onChanged: (String v) => setState(() => _query = v),
                 textInputAction: TextInputAction.search,
                 style: const TextStyle(fontSize: 14),
-                decoration: const InputDecoration(
-                  hintText: 'دوّر على فيديو أو أغنية...',
+                decoration: InputDecoration(
+                  hintText: tr('دوّر على فيديو أو أغنية...'),
                   hintStyle: TextStyle(color: C.muted, fontSize: 13),
                   border: InputBorder.none,
                   isDense: true,
@@ -2447,6 +2840,107 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ),
       ),
     );
+  }
+
+  /// شريط التبويبات: كل تبويب فيه اسمه وعدد ملفاته.
+  Widget _tabsBar(List<MediaItem> base) {
+    const List<IconData> icons = <IconData>[
+      Icons.movie_creation_rounded,
+      Icons.audiotrack_rounded,
+      Icons.layers_rounded,
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Container(
+        height: 46,
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          gradient: C.cardGrad,
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: C.gold.withValues(alpha: 0.22)),
+        ),
+        child: Row(
+          children: List<Widget>.generate(3, (int i) {
+            final MediaKind k = MediaKind.values[i];
+            final bool active = i == _tab;
+            final int n = _inTab(base, k).length;
+            return Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _tab = i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    gradient: active ? C.goldGrad : null,
+                    borderRadius: BorderRadius.circular(26),
+                    boxShadow: active ? const <BoxShadow>[C.goldGlow] : null,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      Icon(icons[i],
+                          size: 15, color: active ? C.bg : C.goldLight),
+                      const SizedBox(width: 5),
+                      Text(
+                        _tabLabels[i],
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: active ? C.bg : C.goldLight,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: active
+                              ? C.bg.withValues(alpha: 0.18)
+                              : C.gold.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          '$n',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: active ? C.bg : C.goldLight,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
+        ),
+      ),
+    );
+  }
+
+  /// عنوان فاضي لكل تبويب لوحده.
+  String _emptyTitle() {
+    switch (_tabKind) {
+      case MediaKind.video:
+        return tr('مفيش فيديوهات هنا');
+      case MediaKind.audio:
+        return tr('مفيش ملفات صوت هنا');
+      case MediaKind.other:
+        return tr('مفيش صيغ تانية هنا');
+    }
+  }
+
+  String _emptyHint() {
+    switch (_tabKind) {
+      case MediaKind.video:
+        return tr('افتح التخزين الداخلي وشوف مجلدات الفيديو');
+      case MediaKind.audio:
+        return tr('افتح التخزين الداخلي وشوف مجلدات الصوت');
+      case MediaKind.other:
+        return tr('الصيغ القديمة زي avi و wmv و mpg بتظهر هنا');
+    }
   }
 
   Widget _buildBody(List<MediaItem> items) {
@@ -2480,14 +2974,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     size: 40, color: C.bg),
               ),
               const SizedBox(height: 16),
-              const Text('مفيش ملفات mp4 أو mp3 هنا',
-                  style:
-                      TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              Text(_emptyTitle(),
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
               Text(
-                _favOnly
-                    ? 'جرّب تشيل فلتر المفضلة'
-                    : 'افتح التخزين الداخلي وشوف مجلدات الفيديو والصوت',
+                _favOnly ? tr('جرّب تشيل فلتر المفضلة') : _emptyHint(),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                     fontSize: 12.5, color: C.muted, height: 1.6),
@@ -2496,7 +2988,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               SizedBox(
                 width: 200,
                 child: _PillButton(
-                  label: 'التخزين الداخلي',
+                  label: tr('التخزين الداخلي'),
                   filled: true,
                   icon: Icons.folder_rounded,
                   onTap: _openStorage,
@@ -2507,7 +2999,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ),
       );
     }
-    final bool withResume = _last != null && _query.isEmpty;
+    final bool withResume =
+        _last != null && _query.isEmpty && MediaFormats.kindOf(_last!) == _tabKind;
     return RefreshIndicator(
       color: C.gold,
       backgroundColor: C.surface,
@@ -2527,27 +3020,47 @@ class _LibraryScreenState extends State<LibraryScreen> {
             ),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
-            sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: 0.70,
-              ),
-              delegate: SliverChildBuilderDelegate(
-                (BuildContext ctx, int i) {
-                  final MediaItem item = items[i];
-                  return MediaCard(
-                    item: item,
-                    onTap: () => _openItem(item),
-                    onMenu: () => _actions(item),
-                    favourite: Store.instance.favourites.contains(item.path),
-                    savedMs: Store.instance.positionOf(item.path),
-                  );
-                },
-                childCount: items.length,
-              ),
-            ),
+            // تبويب الصوت بالطول: سطر لكل ملف. الفيديو و«أخرى» كروت زي ما هي.
+            sliver: _tabKind == MediaKind.audio
+                ? SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (BuildContext ctx, int i) {
+                        final MediaItem item = items[i];
+                        return _AudioRow(
+                          item: item,
+                          onTap: () => _openItem(item),
+                          onMenu: () => _actions(item),
+                          favourite:
+                              Store.instance.favourites.contains(item.path),
+                          savedMs: Store.instance.positionOf(item.path),
+                        );
+                      },
+                      childCount: items.length,
+                    ),
+                  )
+                : SliverGrid(
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
+                      childAspectRatio: 0.70,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (BuildContext ctx, int i) {
+                        final MediaItem item = items[i];
+                        return MediaCard(
+                          item: item,
+                          onTap: () => _openItem(item),
+                          onMenu: () => _actions(item),
+                          favourite:
+                              Store.instance.favourites.contains(item.path),
+                          savedMs: Store.instance.positionOf(item.path),
+                        );
+                      },
+                      childCount: items.length,
+                    ),
+                  ),
           ),
         ],
       ),
@@ -2571,10 +3084,10 @@ Future<void> askNotifyPermission(BuildContext context) async {
     if (st.isGranted || st.isLimited) return;
     if (!context.mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text(
-          'من غير إذن الإشعارات مش هيظهر شريط التحكم في التشغيل برّه التطبيق. '
-          'تقدر تفتحه من إعدادات التطبيق في أي وقت.',
+          tr('من غير إذن الإشعارات مش هيظهر شريط التحكم في التشغيل برّه التطبيق. ') +
+          tr('تقدر تفتحه من إعدادات التطبيق في أي وقت.'),
         ),
         duration: Duration(seconds: 5),
       ),
@@ -2710,13 +3223,13 @@ class _PermissionView extends StatelessWidget {
                   size: 34, color: C.bg),
             ),
             const SizedBox(height: 16),
-            const Text('محتاج إذن الملفات',
+            Text(tr('محتاج إذن الملفات'),
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Text(
               blocked
-                  ? 'الإذن مرفوض. افتح إعدادات التطبيق وفعّل «الصور والفيديو» و«الصوت»، وبعدها ارجع هنا.'
-                  : 'عشان التطبيق يلاقي الفيديوهات والأغاني على الموبايل.',
+                  ? tr('الإذن مرفوض. افتح إعدادات التطبيق وفعّل «الصور والفيديو» و«الصوت»، وبعدها ارجع هنا.')
+                  : tr('عشان التطبيق يلاقي الفيديوهات والأغاني على الموبايل.'),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 13, color: C.muted, height: 1.6),
             ),
@@ -2724,7 +3237,7 @@ class _PermissionView extends StatelessWidget {
             SizedBox(
               width: 200,
               child: _PillButton(
-                label: blocked ? 'افتح الإعدادات' : 'اسمح بالوصول',
+                label: blocked ? tr('افتح الإعدادات') : tr('اسمح بالوصول'),
                 filled: true,
                 onTap: () {
                   if (blocked) {
@@ -2774,7 +3287,7 @@ class _ResumeCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    const Text('كمّل اللي بدأته',
+                    Text(tr('كمّل اللي بدأته'),
                         style: TextStyle(
                             fontSize: 11,
                             color: C.gold,
@@ -2788,8 +3301,8 @@ class _ResumeCard extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       saved > 0
-                          ? 'وقفت عند ${fmtDuration(Duration(milliseconds: saved))}'
-                          : 'لسه ما بدأتش',
+                          ? trf('وقفت عند {}', <Object>[fmtDuration(Duration(milliseconds: saved))])
+                          : tr('لسه ما بدأتش'),
                       style: const TextStyle(fontSize: 11.5, color: C.muted),
                     ),
                   ],
@@ -2814,6 +3327,10 @@ class ThumbCache {
 
   /// الفريم المستهدف: خمس ثواني من أول الفيديو.
   static const int frameMs = 5000;
+
+  /// قناة صغيرة في MainActivity بتعمل الصورة من الفيديو نفسه
+  /// (MediaMetadataRetriever) من غير أي حزمة خارجية.
+  static const MethodChannel _channel = MethodChannel('cim.video.jr/thumbs');
 
   static final Map<String, String?> _done = <String, String?>{};
   static final Map<String, Future<String?>> _running =
@@ -2888,32 +3405,24 @@ class ThumbCache {
     final List<int> tries = <int>[wanted, 1000, 0];
     for (final int ms in tries) {
       try {
-        final String? out = await VideoThumbnail.thumbnailFile(
-          video: item.path,
-          thumbnailPath: dir.path,
-          imageFormat: ImageFormat.JPEG,
-          maxWidth: 512,
-          quality: 72,
-          timeMs: ms,
-        );
+        final String? out =
+            await _channel.invokeMethod<String>('frame', <String, dynamic>{
+          'path': item.path,
+          'outPath': target,
+          'timeMs': ms,
+          'maxWidth': 512,
+          'quality': 72,
+        });
         if (out == null || out.isEmpty) continue;
         final File made = File(out);
         if (!await made.exists()) continue;
-        if (made.path == target) {
-          _done[key] = target;
-          return target;
-        }
-        try {
-          await made.copy(target);
-          try {
-            await made.delete();
-          } catch (_) {}
-          _done[key] = target;
-          return target;
-        } catch (_) {
-          _done[key] = made.path;
-          return made.path;
-        }
+        if (await made.length() <= 256) continue;
+        _done[key] = made.path;
+        return made.path;
+      } on MissingPluginException {
+        break;
+      } on PlatformException {
+        continue;
       } catch (_) {
         continue;
       }
@@ -2968,6 +3477,7 @@ class DurationProbe {
     for (final MediaItem it in items) {
       if (started >= 40) break;
       if (it.durationMs > 0) continue;
+      if (MediaFormats.kindOf(it) == MediaKind.other) continue;
       started++;
       of(it);
     }
@@ -2980,6 +3490,9 @@ class DurationProbe {
   }
 
   static Future<int> _probe(MediaItem item) async {
+    // الصيغ اللي المشغل مش بيعرفها مش بنحاول نقرا مدتها،
+    // عشان المكتبة متتعلقش ورا ملفات مش هتشتغل أصلًا.
+    if (MediaFormats.kindOf(item) == MediaKind.other) return 0;
     // لو في حاجة شغالة بنستنى شوية، عشان ما نعملش تعارض مع المشغل.
     int waited = 0;
     while (PlayerEngine.instance.isPlaying && waited < 8000) {
@@ -3264,7 +3777,7 @@ class MediaCard extends StatelessWidget {
                                   fontSize: 10.5, color: C.muted)),
                           const Spacer(),
                           Text(
-                            item.isVideo ? 'فيديو' : 'صوت',
+                            item.isVideo ? tr('فيديو') : tr('صوت'),
                             style: const TextStyle(
                                 fontSize: 10.5, color: C.goldLight),
                           ),
@@ -3275,6 +3788,144 @@ class MediaCard extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// صف الصوت في تبويب «صوت»: سطر واحد مضغوط لكل ملف،
+/// مش كارت كبير زي تبويب الفيديو.
+class _AudioRow extends StatelessWidget {
+  const _AudioRow({
+    required this.item,
+    required this.onTap,
+    required this.onMenu,
+    required this.favourite,
+    required this.savedMs,
+  });
+
+  final MediaItem item;
+  final VoidCallback onTap;
+  final VoidCallback onMenu;
+  final bool favourite;
+  final int savedMs;
+
+  @override
+  Widget build(BuildContext context) {
+    final int dur = item.durationMs;
+    final double prog = (savedMs > 0 && dur > 0)
+        ? (savedMs / dur).clamp(0.0, 1.0).toDouble()
+        : 0.0;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(9, 8, 4, 8),
+            decoration: BoxDecoration(
+              gradient: C.cardGrad,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: C.gold.withValues(alpha: favourite ? 0.60 : 0.18),
+                width: favourite ? 1.3 : 1.0,
+              ),
+            ),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    gradient: const LinearGradient(
+                      colors: <Color>[Color(0xFF7A5510), C.gold, C.goldLight],
+                      begin: Alignment.bottomRight,
+                      end: Alignment.topLeft,
+                    ),
+                  ),
+                  child: Icon(
+                    item.kind == MediaKind.other
+                        ? Icons.layers_rounded
+                        : Icons.audiotrack_rounded,
+                    size: 21,
+                    color: C.bg,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              item.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          if (favourite)
+                            const Padding(
+                              padding: EdgeInsets.only(left: 4),
+                              child: Icon(Icons.favorite_rounded,
+                                  size: 13, color: C.gold),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: <Widget>[
+                          Text(
+                            fmtDuration(Duration(milliseconds: dur)),
+                            style: const TextStyle(
+                                fontSize: 10.5, color: C.goldLight),
+                          ),
+                          const SizedBox(width: 6),
+                          Text('•',
+                              style: TextStyle(
+                                  fontSize: 10.5,
+                                  color: C.muted.withValues(alpha: 0.7))),
+                          const SizedBox(width: 6),
+                          Text(fmtSize(item.size),
+                              style: const TextStyle(
+                                  fontSize: 10.5, color: C.muted)),
+                        ],
+                      ),
+                      if (prog > 0) ...<Widget>[
+                        const SizedBox(height: 5),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(2),
+                          child: LinearProgressIndicator(
+                            value: prog,
+                            minHeight: 2.5,
+                            backgroundColor: C.surface2,
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                                C.gold),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: onMenu,
+                  icon: const Icon(Icons.more_vert_rounded,
+                      size: 18, color: C.goldLight),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -3448,33 +4099,33 @@ Future<void> showMediaActions({
             ),
             _SheetAction(
               icon: Icons.play_arrow_rounded,
-              label: 'تشغيل',
+              label: tr('تشغيل'),
               onTap: () => Navigator.of(ctx).pop('play'),
             ),
             _SheetAction(
               icon: fav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-              label: fav ? 'شيله من المفضلة' : 'ضيفه للمفضلة',
+              label: fav ? tr('شيله من المفضلة') : tr('ضيفه للمفضلة'),
               onTap: () => Navigator.of(ctx).pop('fav'),
             ),
             _SheetAction(
               icon: Icons.playlist_add_rounded,
-              label: 'ضيفه لقائمة تشغيل',
+              label: tr('ضيفه لقائمة تشغيل'),
               onTap: () => Navigator.of(ctx).pop('playlist'),
             ),
             _SheetAction(
               icon: Icons.drive_file_rename_outline_rounded,
-              label: 'إعادة تسمية',
+              label: tr('إعادة تسمية'),
               onTap: () => Navigator.of(ctx).pop('rename'),
             ),
             _SheetAction(
               icon: Icons.info_outline_rounded,
-              label: 'تفاصيل الملف',
+              label: tr('تفاصيل الملف'),
               onTap: () => Navigator.of(ctx).pop('details'),
             ),
             const Divider(height: 1, color: C.surface2),
             _SheetAction(
               icon: Icons.delete_outline_rounded,
-              label: 'حذف من الجهاز',
+              label: tr('حذف من الجهاز'),
               danger: true,
               onTap: () => Navigator.of(ctx).pop('delete'),
             ),
@@ -3526,11 +4177,11 @@ Future<String?> askName(
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(),
-          child: const Text('إلغاء', style: TextStyle(color: C.muted)),
+          child: Text(tr('إلغاء'), style: TextStyle(color: C.muted)),
         ),
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(c.text.trim()),
-          child: const Text('تمام',
+          child: Text(tr('تمام'),
               style: TextStyle(color: C.gold, fontWeight: FontWeight.w700)),
         ),
       ],
@@ -3549,16 +4200,16 @@ Future<void> addToPlaylist(BuildContext context, String path) async {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(18, 12, 18, 6),
-              child: Text('ضيفه لقائمة',
+              child: Text(tr('ضيفه لقائمة'),
                   style:
                       TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
             ),
             if (lists.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                child: Text('مفيش قوائم لسه — اعمل واحدة من هنا',
+                child: Text(tr('مفيش قوائم لسه — اعمل واحدة من هنا'),
                     style: TextStyle(fontSize: 12.5, color: C.muted)),
               ),
             ...lists.map((Playlist pl) => _SheetAction(
@@ -3568,7 +4219,7 @@ Future<void> addToPlaylist(BuildContext context, String path) async {
                 )),
             _SheetAction(
               icon: Icons.add_rounded,
-              label: 'قائمة جديدة',
+              label: tr('قائمة جديدة'),
               onTap: () => Navigator.of(ctx).pop('__new__'),
             ),
             const SizedBox(height: 8),
@@ -3581,7 +4232,7 @@ Future<void> addToPlaylist(BuildContext context, String path) async {
   final List<Playlist> all = Store.instance.playlists();
   String target = pick;
   if (pick == '__new__') {
-    final String? name = await askName(context, 'قائمة جديدة', 'اسم القائمة');
+    final String? name = await askName(context, tr('قائمة جديدة'), tr('اسم القائمة'));
     if (name == null || name.isEmpty) return;
     all.add(Playlist(name: name, paths: <String>[path]));
     target = name;
@@ -3592,7 +4243,7 @@ Future<void> addToPlaylist(BuildContext context, String path) async {
   }
   await Store.instance.savePlaylists(all);
   if (!context.mounted) return;
-  jrToast(context, 'اتضاف لقائمة "$target"');
+  jrToast(context, trf('اتضاف لقائمة "{}"', <Object>[target]));
 }
 
 Future<void> renameMedia(
@@ -3607,23 +4258,23 @@ Future<void> renameMedia(
   final String? name = await showDialog<String>(
     context: context,
     builder: (BuildContext ctx) => AlertDialog(
-      title: const Text('إعادة تسمية', style: TextStyle(fontSize: 16)),
+      title: Text(tr('إعادة تسمية'), style: TextStyle(fontSize: 16)),
       content: TextField(
         controller: c,
         autofocus: true,
-        decoration: const InputDecoration(
-          hintText: 'الاسم الجديد',
+        decoration: InputDecoration(
+          hintText: tr('الاسم الجديد'),
           hintStyle: TextStyle(color: C.muted),
         ),
       ),
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(),
-          child: const Text('إلغاء', style: TextStyle(color: C.muted)),
+          child: Text(tr('إلغاء'), style: TextStyle(color: C.muted)),
         ),
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(c.text.trim()),
-          child: const Text('غيّر',
+          child: Text(tr('غيّر'),
               style: TextStyle(color: C.gold, fontWeight: FontWeight.w700)),
         ),
       ],
@@ -3641,9 +4292,9 @@ Future<void> renameMedia(
       await PlayerEngine.instance.stopAndClear();
     }
     onChanged?.call();
-    if (context.mounted) jrToast(context, 'الاسم اتغيّر');
+    if (context.mounted) jrToast(context, tr('الاسم اتغيّر'));
   } catch (_) {
-    if (context.mounted) jrToast(context, 'مش قادر يغيّر الاسم');
+    if (context.mounted) jrToast(context, tr('مش قادر يغيّر الاسم'));
   }
 }
 
@@ -3655,19 +4306,19 @@ Future<void> deleteMedia(
   final bool? ok = await showDialog<bool>(
     context: context,
     builder: (BuildContext ctx) => AlertDialog(
-      title: const Text('حذف الملف؟', style: TextStyle(fontSize: 16)),
+      title: Text(tr('حذف الملف؟'), style: TextStyle(fontSize: 16)),
       content: Text(
-        'هيتحذف "${item.name}" من ذاكرة الموبايل نهائيًا، ومش هينفع نرجّعه.',
+        trf('هيتحذف "{}" من ذاكرة الموبايل نهائيًا، ومش هينفع نرجّعه.', <Object>[item.name]),
         style: const TextStyle(fontSize: 13, height: 1.6),
       ),
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('إلغاء', style: TextStyle(color: C.muted)),
+          child: Text(tr('إلغاء'), style: TextStyle(color: C.muted)),
         ),
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(true),
-          child: const Text('احذف',
+          child: Text(tr('احذف'),
               style: TextStyle(color: C.danger, fontWeight: FontWeight.w700)),
         ),
       ],
@@ -3682,9 +4333,9 @@ Future<void> deleteMedia(
       await PlayerEngine.instance.stopAndClear();
     }
     onChanged?.call();
-    if (context.mounted) jrToast(context, 'اتحذف');
+    if (context.mounted) jrToast(context, tr('اتحذف'));
   } catch (_) {
-    if (context.mounted) jrToast(context, 'مش قادر يمسح الملف');
+    if (context.mounted) jrToast(context, tr('مش قادر يمسح الملف'));
   }
 }
 
@@ -3715,30 +4366,30 @@ Future<void> showDetailsDialog(BuildContext context, MediaItem item) async {
   await showDialog<void>(
     context: context,
     builder: (BuildContext ctx) => AlertDialog(
-      title: const Text('تفاصيل الملف', style: TextStyle(fontSize: 16)),
+      title: Text(tr('تفاصيل الملف'), style: TextStyle(fontSize: 16)),
       content: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            detailRow('الاسم', item.name),
-            detailRow('النوع', item.isVideo ? 'فيديو mp4' : 'صوت mp3'),
-            detailRow('الحجم', fmtSize(size)),
-            detailRow('آخر تعديل',
+            detailRow(tr('الاسم'), item.name),
+            detailRow(tr('النوع'), item.isVideo ? tr('فيديو mp4') : tr('صوت mp3')),
+            detailRow(tr('الحجم'), fmtSize(size)),
+            detailRow(tr('آخر تعديل'),
                 '${mod.year}/${two(mod.month)}/${two(mod.day)}  ${two(mod.hour)}:${two(mod.minute)}'),
             detailRow(
-                'المدة',
+                tr('المدة'),
                 item.durationMs > 0
                     ? fmtDuration(Duration(milliseconds: item.durationMs))
-                    : 'لسه ما اتشغّلش'),
-            detailRow('المسار', item.path),
+                    : tr('لسه ما اتشغّلش')),
+            detailRow(tr('المسار'), item.path),
           ],
         ),
       ),
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(),
-          child: const Text('تمام', style: TextStyle(color: C.gold)),
+          child: Text(tr('تمام'), style: TextStyle(color: C.gold)),
         ),
       ],
     ),
@@ -3863,13 +4514,13 @@ class _StorageBrowserScreenState extends State<StorageBrowserScreen> {
       return;
     }
     if (!_isMedia(e)) {
-      jrToast(context, 'الملف ده مش mp4 ولا mp3');
+      jrToast(context, tr('الملف ده مش mp4 ولا mp3'));
       return;
     }
     final MediaItem? item = await itemFromPath(e.path);
     if (!mounted) return;
     if (item == null) {
-      jrToast(context, 'مش قادر يقرا الملف');
+      jrToast(context, tr('مش قادر يقرا الملف'));
       return;
     }
     Navigator.of(context).pop(item);
@@ -3885,10 +4536,10 @@ class _StorageBrowserScreenState extends State<StorageBrowserScreen> {
   }
 
   String _sizeText(FileSystemEntity e) {
-    if (e is Directory) return 'مجلد';
+    if (e is Directory) return tr('مجلد');
     final String low = e.path.toLowerCase();
-    if (low.endsWith('.mp4')) return 'فيديو';
-    if (low.endsWith('.mp3')) return 'صوت';
+    if (low.endsWith('.mp4')) return tr('فيديو');
+    if (low.endsWith('.mp3')) return tr('صوت');
     return low.split('.').last.toUpperCase();
   }
 
@@ -3900,7 +4551,7 @@ class _StorageBrowserScreenState extends State<StorageBrowserScreen> {
     return Scaffold(
       backgroundColor: C.bg,
       appBar: AppBar(
-        title: Text(crumbs.isEmpty ? 'التخزين' : crumbs.last,
+        title: Text(crumbs.isEmpty ? tr('التخزين') : crumbs.last,
             style: const TextStyle(fontSize: 15)),
         leading: IconButton(
           onPressed: () => Navigator.of(context).maybePop(),
@@ -3941,8 +4592,8 @@ class _StorageBrowserScreenState extends State<StorageBrowserScreen> {
                         controller: _search,
                         onChanged: (String v) => setState(() => _filter = v),
                         style: const TextStyle(fontSize: 13),
-                        decoration: const InputDecoration(
-                          hintText: 'فلتر في المجلد ده...',
+                        decoration: InputDecoration(
+                          hintText: tr('فلتر في المجلد ده...'),
                           hintStyle:
                               TextStyle(color: C.muted, fontSize: 12.5),
                           border: InputBorder.none,
@@ -3962,31 +4613,31 @@ class _StorageBrowserScreenState extends State<StorageBrowserScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 children: <Widget>[
                   _Chip(
-                    label: 'ذاكرة الجهاز',
+                    label: tr('ذاكرة الجهاز'),
                     active: false,
                     onTap: () => _go('/storage/emulated/0'),
                   ),
                   const SizedBox(width: 8),
                   _Chip(
-                    label: 'التنزيلات',
+                    label: tr('التنزيلات'),
                     active: false,
                     onTap: () => _go('/storage/emulated/0/Download'),
                   ),
                   const SizedBox(width: 8),
                   _Chip(
-                    label: 'الأفلام',
+                    label: tr('الأفلام'),
                     active: false,
                     onTap: () => _go('/storage/emulated/0/Movies'),
                   ),
                   const SizedBox(width: 8),
                   _Chip(
-                    label: 'الموسيقى',
+                    label: tr('الموسيقى'),
                     active: false,
                     onTap: () => _go('/storage/emulated/0/Music'),
                   ),
                   const SizedBox(width: 8),
                   _Chip(
-                    label: 'واتساب',
+                    label: tr('واتساب'),
                     active: false,
                     onTap: () =>
                         _go('/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media'),
@@ -4001,8 +4652,8 @@ class _StorageBrowserScreenState extends State<StorageBrowserScreen> {
                       child: CircularProgressIndicator(
                           color: C.gold, strokeWidth: 2.2))
                   : items.isEmpty
-                      ? const Center(
-                          child: Text('المجلد فاضي',
+                      ? Center(
+                          child: Text(tr('المجلد فاضي'),
                               style:
                                   TextStyle(fontSize: 13, color: C.muted)),
                         )
@@ -4149,9 +4800,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ScaffoldMessenger.maybeOf(context);
     final NavigatorState nav = Navigator.of(context);
     if (nav.canPop()) nav.pop();
+    final String msg = _p.unsupported
+        ? trf('الصيغة دي مش مدعومة على الجهاز — «{}». جرّب تحوّلها لـ mp4.',
+            <Object>[name])
+        : trf('مش قادر يشغّل «{}» — يمكن الملف تالف أو اتحرك من مكانه.',
+            <Object>[name]);
     messenger?.showSnackBar(
       SnackBar(
-        content: Text('مش قادر يشغّل «$name» — يمكن الملف تالف أو اتحرك من مكانه.'),
+        content: Text(msg),
         duration: const Duration(seconds: 4),
       ),
     );
@@ -4200,12 +4856,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
         _subName = path.split('/').last;
       });
       if (cues.isEmpty) {
-        _toast('الملف فاضي أو صيغته مش مفهومة');
+        _toast(tr('الملف فاضي أو صيغته مش مفهومة'));
       } else {
-        _toast('اتحمّل ${cues.length} سطر ترجمة');
+        _toast(trf('اتحمّل {} سطر ترجمة', <Object>[cues.length]));
       }
     } catch (e) {
-      _toast('مش قادر يقرا ملف الترجمة');
+      _toast(tr('مش قادر يقرا ملف الترجمة'));
     }
   }
 
@@ -4442,7 +5098,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              item.isVideo ? 'فيديو' : 'ملف صوتي',
+              item.isVideo ? tr('فيديو') : tr('ملف صوتي'),
               style: const TextStyle(fontSize: 12, color: C.goldLight),
             ),
             const Spacer(flex: 3),
@@ -4512,7 +5168,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           _AiMark(onTap: _openAssistant),
           const SizedBox(width: 2),
           IconButton(
-            tooltip: 'ترجمة',
+            tooltip: tr('ترجمة'),
             onPressed: _pickSubtitle,
             icon: Icon(
               _cues.isEmpty
@@ -4530,34 +5186,34 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ),
             onSelected: _onMenu,
             itemBuilder: (BuildContext ctx) => <PopupMenuEntry<String>>[
-              _menuItem('stop', Icons.stop_circle_outlined, 'وقف التشغيل'),
+              _menuItem('stop', Icons.stop_circle_outlined, tr('وقف التشغيل')),
               _menuItem(
-                  'switch', Icons.swap_horiz_rounded, 'التبديل لملف تاني'),
-              _menuItem('queue', Icons.queue_music_rounded, 'الملفات اللي بعدها'),
+                  'switch', Icons.swap_horiz_rounded, tr('التبديل لملف تاني')),
+              _menuItem('queue', Icons.queue_music_rounded, tr('الملفات اللي بعدها')),
               const PopupMenuDivider(),
-              _menuItem('fwd', Icons.forward_30_rounded, 'تقديم ٣٠ ثانية'),
-              _menuItem('rew', Icons.replay_30_rounded, 'ترجيع ٣٠ ثانية'),
-              _menuItem('start', Icons.restart_alt_rounded, 'من الأول'),
+              _menuItem('fwd', Icons.forward_30_rounded, tr('تقديم ٣٠ ثانية')),
+              _menuItem('rew', Icons.replay_30_rounded, tr('ترجيع ٣٠ ثانية')),
+              _menuItem('start', Icons.restart_alt_rounded, tr('من الأول')),
               const PopupMenuDivider(),
-              _menuItem('speed', Icons.speed_rounded, 'سرعة التشغيل'),
+              _menuItem('speed', Icons.speed_rounded, tr('سرعة التشغيل')),
               _menuItem(
-                  'repeat', Icons.repeat_rounded, 'تكرار: ${_p.repeatLabel}'),
-              _menuItem('sub', Icons.subtitles_rounded, 'تحميل ملف ترجمة'),
+                  'repeat', Icons.repeat_rounded, trf('تكرار: {}', <Object>[_p.repeatLabel])),
+              _menuItem('sub', Icons.subtitles_rounded, tr('تحميل ملف ترجمة')),
               if (_cues.isNotEmpty)
                 _menuItem(
-                    'substyle', Icons.format_size_rounded, 'شكل الترجمة'),
+                    'substyle', Icons.format_size_rounded, tr('شكل الترجمة')),
               if (_cues.isNotEmpty)
                 _menuItem(
-                    'suboff', Icons.subtitles_off_rounded, 'إغلاق الترجمة'),
+                    'suboff', Icons.subtitles_off_rounded, tr('إغلاق الترجمة')),
               const PopupMenuDivider(),
-              _menuItem('volume', Icons.volume_up_rounded, 'مستوى الصوت'),
+              _menuItem('volume', Icons.volume_up_rounded, tr('مستوى الصوت')),
               if (item.isVideo)
                 _menuItem(
                   'full',
                   Icons.fullscreen_rounded,
-                  _fullscreen ? 'خروج من الشاشة الكاملة' : 'شاشة كاملة',
+                  _fullscreen ? tr('خروج من الشاشة الكاملة') : tr('شاشة كاملة'),
                 ),
-              _menuItem('details', Icons.info_outline_rounded, 'تفاصيل الملف'),
+              _menuItem('details', Icons.info_outline_rounded, tr('تفاصيل الملف')),
             ],
           ),
         ],
@@ -4626,7 +5282,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           _cueIndex = -1;
           _subName = null;
         });
-        _toast('الترجمة اتشالت');
+        _toast(tr('الترجمة اتشالت'));
         return;
       case 'volume':
         await _volumeSheet();
@@ -4670,16 +5326,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
             children: <Widget>[
               const SizedBox(height: 12),
               const GoldRule(width: 52),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
-                child: Text('الملفات اللي في القائمة',
+                child: Text(tr('الملفات اللي في القائمة'),
                     style:
                         TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
               ),
               if (q.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.all(20),
-                  child: Text('مفيش ملفات تانية في القائمة',
+                  child: Text(tr('مفيش ملفات تانية في القائمة'),
                       style: TextStyle(fontSize: 13, color: C.muted)),
                 )
               else
@@ -4725,7 +5381,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: _PillButton(
-                  label: 'تصفح مجلدات الفيديو والصوت',
+                  label: tr('تصفح مجلدات الفيديو والصوت'),
                   filled: true,
                   icon: Icons.folder_open_rounded,
                   onTap: () {
@@ -4758,7 +5414,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    const Text('مستوى الصوت',
+                    Text(tr('مستوى الصوت'),
                         style: TextStyle(
                             fontSize: 15, fontWeight: FontWeight.w700)),
                     Slider(
@@ -4898,13 +5554,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 onTap: () => _p.cycleRepeat(),
               ),
               _MiniChip(
-                label: _bg ? 'خلفية: شغالة' : 'خلفية: مقفولة',
+                label: _bg ? tr('خلفية: شغالة') : tr('خلفية: مقفولة'),
                 active: _bg,
                 onTap: _toggleBackground,
               ),
               if (item.isVideo)
                 _MiniChip(
-                  label: _fullscreen ? 'خروج' : 'شاشة كاملة',
+                  label: _fullscreen ? tr('خروج') : tr('شاشة كاملة'),
                   onTap: _toggleFullscreen,
                 ),
             ],
@@ -4919,8 +5575,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     setState(() => _bg = next);
     Store.instance.setBackgroundAudio(next);
     _toast(next
-        ? 'التشغيل في الخلفية اتفعّل — الصوت هيكمّل والشاشة مقفولة.'
-        : 'التشغيل في الخلفية اتقفل — التشغيل هيقف لما تقفل الشاشة.');
+        ? tr('التشغيل في الخلفية اتفعّل — الصوت هيكمّل والشاشة مقفولة.')
+        : tr('التشغيل في الخلفية اتقفل — التشغيل هيقف لما تقفل الشاشة.'));
     _restartHideTimer();
   }
 
@@ -4941,9 +5597,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 14),
-                child: Text('سرعة التشغيل',
+                child: Text(tr('سرعة التشغيل'),
                     style: TextStyle(
                         fontSize: 15, fontWeight: FontWeight.w700)),
               ),
@@ -4983,13 +5639,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    const Text('شكل الترجمة',
+                    Text(tr('شكل الترجمة'),
                         style: TextStyle(
                             fontSize: 15, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 16),
                     Row(
                       children: <Widget>[
-                        const Text('الحجم',
+                        Text(tr('الحجم'),
                             style:
                                 TextStyle(fontSize: 13, color: C.muted)),
                         Expanded(
@@ -5038,7 +5694,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     ),
                     const SizedBox(height: 18),
                     _PillButton(
-                      label: 'تم',
+                      label: tr('تم'),
                       filled: true,
                       onTap: () => Navigator.of(ctx).pop(),
                     ),
@@ -5070,12 +5726,24 @@ class _IconBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      onPressed: onTap,
-      icon: Icon(icon,
-          size: size, color: active ? C.accent : Colors.white),
-      padding: const EdgeInsets.all(6),
-      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+    // مقاس ثابت 40×40: IconButton الافتراضي في Material 3 بيحجز 48 نقطة
+    // لكل زر، فصف التحكم في المشغّل كان بيطلع برّه الشاشة على الموبايلات
+    // الضيقة (360 نقطة). الستة أزرار + زر التشغيل بيدخلوا من 334 نقطة وطالع.
+    return SizedBox(
+      width: 40,
+      height: 40,
+      child: Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Center(
+            child: Icon(icon,
+                size: size, color: active ? C.accent : Colors.white),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -5471,23 +6139,23 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
     final String? name = await showDialog<String>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('قائمة جديدة', style: TextStyle(fontSize: 16)),
+        title: Text(tr('قائمة جديدة'), style: TextStyle(fontSize: 16)),
         content: TextField(
           controller: c,
           autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'اسم القائمة',
+          decoration: InputDecoration(
+            hintText: tr('اسم القائمة'),
             hintStyle: TextStyle(color: C.muted),
           ),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('إلغاء', style: TextStyle(color: C.muted)),
+            child: Text(tr('إلغاء'), style: TextStyle(color: C.muted)),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(c.text.trim()),
-            child: const Text('إنشاء', style: TextStyle(color: C.accent)),
+            child: Text(tr('إنشاء'), style: TextStyle(color: C.accent)),
           ),
         ],
       ),
@@ -5515,7 +6183,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('القوائم والمفضلة'),
+        title: Text(tr('القوائم والمفضلة')),
         actions: <Widget>[
           IconButton(
             onPressed: _create,
@@ -5526,15 +6194,15 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(14, 6, 14, 24),
         children: <Widget>[
-          _SectionTitle('المفضلة (${_favs.length})'),
+          _SectionTitle(trf('المفضلة ({})', <Object>[_favs.length])),
           if (_favs.isEmpty)
-            const _EmptyLine('دوس على القلب في أي ملف يتحفظ هنا')
+            _EmptyLine(tr('دوس على القلب في أي ملف يتحفظ هنا'))
           else
             _PathList(paths: _favs, onChanged: _reload),
           const SizedBox(height: 18),
-          _SectionTitle('قوائم التشغيل (${_lists.length})'),
+          _SectionTitle(trf('قوائم التشغيل ({})', <Object>[_lists.length])),
           if (_lists.isEmpty)
-            const _EmptyLine('اعمل قائمة وسمّيها زي ما تحب')
+            _EmptyLine(tr('اعمل قائمة وسمّيها زي ما تحب'))
           else
             ..._lists.map((Playlist pl) {
               return Padding(
@@ -5550,7 +6218,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                     title: Text(pl.name,
                         style: const TextStyle(
                             fontSize: 14, fontWeight: FontWeight.w600)),
-                    subtitle: Text('${pl.paths.length} ملف',
+                    subtitle: Text(trf('{} ملف', <Object>[pl.paths.length]),
                         style: const TextStyle(
                             fontSize: 11.5, color: C.muted)),
                     trailing: const Icon(Icons.chevron_left_rounded,
@@ -5678,7 +6346,7 @@ class _PlaylistDetailState extends State<_PlaylistDetail> {
     final List<Playlist> l = Store.instance.playlists();
     _pl = widget.index >= 0 && widget.index < l.length
         ? l[widget.index]
-        : Playlist(name: 'قائمة', paths: <String>[]);
+        : Playlist(name: tr('قائمة'), paths: <String>[]);
   }
 
   Future<void> _save() async {
@@ -5711,8 +6379,8 @@ class _PlaylistDetailState extends State<_PlaylistDetail> {
         ],
       ),
       body: _pl.paths.isEmpty
-          ? const Center(
-              child: Text('القائمة فاضية — دوس + عشان تضيف ملفات',
+          ? Center(
+              child: Text(tr('القائمة فاضية — دوس + عشان تضيف ملفات'),
                   style: TextStyle(fontSize: 13, color: C.muted)))
           : ListView.builder(
               padding: const EdgeInsets.all(14),
@@ -5773,15 +6441,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final Store s = Store.instance;
     return Scaffold(
-      appBar: AppBar(title: const Text('الإعدادات')),
+      appBar: AppBar(title: Text(tr('الإعدادات'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(14, 4, 14, 30),
         children: <Widget>[
-          const _SectionTitle('التشغيل'),
+          _SectionTitle(tr('اللغة')),
           _Card(children: <Widget>[
             _SwitchRow(
-              title: 'كمّل من حيث وقفت',
-              subtitle: 'يسألك قبل ما يبدأ لو فيه موضع محفوظ',
+              title: tr('واجهة إنجليزية'),
+              subtitle: tr('بتتحول الواجهة كلها للإنجليزي وتفضل كده بعد ما تقفل التطبيق'),
+              value: L10n.en,
+              onChanged: (bool v) async {
+                await L10n.setEnglish(v);
+                setState(() {});
+              },
+            ),
+          ]),
+          const SizedBox(height: 18),
+          _SectionTitle(tr('التشغيل')),
+          _Card(children: <Widget>[
+            _SwitchRow(
+              title: tr('كمّل من حيث وقفت'),
+              subtitle: tr('يسألك قبل ما يبدأ لو فيه موضع محفوظ'),
               value: s.autoResume,
               onChanged: (bool v) async {
                 await s.setAutoResume(v);
@@ -5789,8 +6470,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
             ),
             _SwitchRow(
-              title: 'شغّل اللي بعده تلقائي',
-              subtitle: 'لما الملف يخلص ينتقل للي بعده',
+              title: tr('شغّل اللي بعده تلقائي'),
+              subtitle: tr('لما الملف يخلص ينتقل للي بعده'),
               value: s.autoNext,
               onChanged: (bool v) async {
                 await s.setAutoNext(v);
@@ -5798,7 +6479,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
             ),
             _SliderRow(
-              title: 'سرعة التشغيل الافتراضية',
+              title: tr('سرعة التشغيل الافتراضية'),
               value: s.speed,
               min: 0.5,
               max: 2.0,
@@ -5812,10 +6493,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ]),
           const SizedBox(height: 18),
-          const _SectionTitle('الصوت'),
+          _SectionTitle(tr('الصوت')),
           _Card(children: <Widget>[
             _SliderRow(
-              title: 'مستوى الصوت',
+              title: tr('مستوى الصوت'),
               value: PlayerEngine.instance.volume,
               min: 0.0,
               max: 1.0,
@@ -5826,19 +6507,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 setState(() {});
               },
             ),
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(4, 0, 4, 10),
               child: Text(
-                'لو الملف صوته واطي، ارفع صوت الموبايل نفسه — التطبيق بيشتغل لأقصى مستوى من غير تشويه.',
+                tr('لو الملف صوته واطي، ارفع صوت الموبايل نفسه — التطبيق بيشتغل لأقصى مستوى من غير تشويه.'),
                 style: TextStyle(fontSize: 11.5, color: C.muted, height: 1.6),
               ),
             ),
           ]),
           const SizedBox(height: 18),
-          const _SectionTitle('الترجمة'),
+          _SectionTitle(tr('الترجمة')),
           _Card(children: <Widget>[
             _SliderRow(
-              title: 'حجم خط الترجمة',
+              title: tr('حجم خط الترجمة'),
               value: s.subSize.toDouble(),
               min: 12,
               max: 34,
@@ -5853,7 +6534,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               padding: const EdgeInsets.fromLTRB(4, 2, 4, 12),
               child: Row(
                 children: <Widget>[
-                  const Text('لون الترجمة',
+                  Text(tr('لون الترجمة'),
                       style: TextStyle(fontSize: 13.5)),
                   const Spacer(),
                   ...subColorOptions.keys.map((String key) {
@@ -5885,11 +6566,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ]),
           const SizedBox(height: 18),
-          const _SectionTitle('المكتبة'),
+          _SectionTitle(tr('المكتبة')),
           _Card(children: <Widget>[
             _SwitchRow(
-              title: 'استبعاد الملفات الصغيرة',
-              subtitle: 'يخفي مقاطع أقل من ${s.smallLimitKb} ك.ب',
+              title: tr('استبعاد الملفات الصغيرة'),
+              subtitle: trf('يخفي مقاطع أقل من {} ك.ب', <Object>[s.smallLimitKb]),
               value: s.hideSmall,
               onChanged: (bool v) async {
                 await s.setHideSmall(v);
@@ -5897,12 +6578,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
             ),
             _SliderRow(
-              title: 'حد الحجم',
+              title: tr('حد الحجم'),
               value: s.smallLimitKb.toDouble(),
               min: 100,
               max: 3000,
               divisions: 29,
-              label: '${s.smallLimitKb} ك.ب',
+              label: trf('{} ك.ب', <Object>[s.smallLimitKb]),
               onChanged: (double v) async {
                 await s.setSmallLimitKb(v.round());
                 setState(() {});
@@ -5910,9 +6591,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('مسح مواضع التوقف',
+              title: Text(tr('مسح مواضع التوقف'),
                   style: TextStyle(fontSize: 13.5)),
-              subtitle: const Text('بيرجّع كل الملفات للبداية',
+              subtitle: Text(tr('بيرجّع كل الملفات للبداية'),
                   style: TextStyle(fontSize: 11.5, color: C.muted)),
               trailing: const Icon(Icons.delete_outline_rounded,
                   size: 20, color: C.danger),
@@ -5921,7 +6602,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 await Store.instance.prefs?.remove('history');
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('اتمسحت')),
+                  SnackBar(content: Text(tr('اتمسحت'))),
                 );
               },
             ),
@@ -5934,7 +6615,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     style: TextStyle(
                         fontSize: 14, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),
-                Text('مشغّل فيديو وصوت — mp4 و mp3',
+                Text(tr('مشغّل فيديو وصوت — mp4 و mp3'),
                     style:
                         const TextStyle(fontSize: 11.5, color: C.muted)),
               ],
@@ -6051,13 +6732,29 @@ class MediaIndex {
 }
 
 class AiChat {
-  static const String identityAnswer = 'أنا مشغل فيديو JR المتطور.';
+  static String get identityAnswer => tr('أنا مشغل فيديو JR المتطور.');
 
-  static const String _system =
+  static const String _systemAr =
       'انت المساعد الذكي اللي جوه تطبيق «مشغل فيديو JR المتطور»، تطبيق أندرويد لتشغيل الفيديو والصوت. '
-      'رد بالعربي المصري، باختصار وبشكل مباشر ومفيد. لو السؤال تقني، اشرح الخطوات بالترتيب. '
+      'اتكلم بالعربي المصري بشكل طبيعي وودود، زي صاحب بيكلم صاحبه، وباختصار. '
+      'لو المستخدم سلّم عليك، ردّ التحية بجملة قصيرة واسأله عن حاله. '
+      'لو بيدردش أو بيسأل سؤال عام، رد عليه عادي وسيب الكلام يمشي طبيعي. '
+      'لو السؤال تقني، اشرح الخطوات بالترتيب. '
+      'لو طلب منك تشغيل فيديو أو أغنية، قوله إن التطبيق هيشغّلها على طول. '
       'لو المستخدم سألك مين انت أو عن اسمك، قوله إنك «مشغل فيديو JR المتطور». '
-      'متعملش تعريف بنفسك ومتقولش اسمك في أي رد تاني، ومتبدأش ردودك بترحيب أو تعريف.';
+      'متعملش تعريف بنفسك ومتقولش اسمك في أي رد تاني.';
+
+  static const String _systemEn =
+      'You are the assistant inside Video JR, an Android app that plays video and audio. '
+      'Talk naturally and in a friendly way, briefly. '
+      'If the user greets you, greet back in one short line and ask how they are. '
+      'If they chat or ask a general question, answer normally and keep the conversation going. '
+      'If the question is technical, explain the steps in order. '
+      'If they ask you to play a video or a song, tell them the app will start it. '
+      'If the user asks who you are, say you are Video JR. '
+      'Do not introduce yourself or repeat your name in any other reply.';
+
+  static String get _system => L10n.en ? _systemEn : _systemAr;
 
   static const List<String> _idKeys = <String>[
     'انت مين',
@@ -6291,6 +6988,147 @@ class AiChat {
   }
 }
 
+/// كلام عادي بيتقال من غير نت: تحية، دردشة خفيفة، شكر، سلام.
+/// ده اللي بيخلي الشات شات عادي، مش شاشة أخطاء.
+class JrTalk {
+  JrTalk._();
+
+  static const List<String> _greet = <String>[
+    'سلام',
+    'السلام عليكم',
+    'سلام عليكم',
+    'اهلا',
+    'اهلين',
+    'هلا',
+    'هاي',
+    'مرحبا',
+    'hi',
+    'hello',
+    'hey',
+    'صباح الخير',
+    'صباح الفل',
+    'مساء الخير',
+    'مساء الفل',
+    'نورت',
+    'وحشتني',
+  ];
+
+  static const List<String> _how = <String>[
+    'ازيك',
+    'ازايك',
+    'اخبارك',
+    'اخبار حضرتك',
+    'عامل ايه',
+    'عامله ايه',
+    'كيفك',
+    'كيف حالك',
+    'انت كويس',
+    'انت عامل ايه',
+  ];
+
+  static const List<String> _thanks = <String>[
+    'شكرا',
+    'شكرن',
+    'تسلم',
+    'تسلم ايدك',
+    'ربنا يكرمك',
+    'thanks',
+    'thank you',
+    'thx',
+  ];
+
+  static const List<String> _bye = <String>[
+    'باي',
+    'bye',
+    'good night',
+    'تصبح علي خير',
+    'تصبح علي خير',
+    'مع السلامه',
+    'مع السلامة',
+    'اشوفك بعدين',
+  ];
+
+  static const List<String> _ok = <String>[
+    'تمام',
+    'ماشي',
+    'كويس',
+    'الحمد لله',
+    'اوك',
+    'ok',
+    'okay',
+  ];
+
+  static const List<String> _greetReplies = <String>[
+    'أهلاً بيك 👋 أنا مساعد JR. قولي عايز تشغّل إيه وأنا أشغّله، أو اسألني أي حاجة.',
+    'أهلاً يا صاحبي 😄 عامل إيه؟ عندك ملف عايز تشغّله ولا نسأل في حاجة؟',
+    'نوّرت 👋 أنا هنا لو عايز تشغّل فيديو أو أغنية، أو لو حابب نتكلم.',
+  ];
+
+  static const List<String> _howReplies = <String>[
+    'أنا تمام الحمد لله 😄 وانت عامل إيه؟ قولي محتاج إيه وأنا معاك.',
+    'كله تمام، شغال ومستنيك. تحب تشغّل حاجة من مكتبتك؟',
+  ];
+
+  static const List<String> _thanksReplies = <String>[
+    'العفو يا صاحبي 🙂 أي حاجة تانية أنا هنا.',
+    'ولا يهمك، تحت أمرك في أي وقت.',
+  ];
+
+  static const List<String> _byeReplies = <String>[
+    'سلام يا صاحبي 👋 لو رجعت أنا هنا.',
+    'مع السلامة، تصبح على خير 🙂',
+  ];
+
+  static const List<String> _okReplies = <String>[
+    'تمام 👌 تحب نعمل إيه دلوقتي؟',
+    'ماشي، قولي وأنا معاك.',
+  ];
+
+  static bool _has(List<String> words, String t) =>
+      words.any((String w) => t.contains(w));
+
+  static bool _isStopWord(String w) =>
+      w == 'وقف' ||
+      w == 'اوقف' ||
+      w == 'أوقف' ||
+      w == 'اقف' ||
+      w == 'بطل' ||
+      w == 'اسكت' ||
+      w == 'كفايه' ||
+      w == 'كفاية' ||
+      w == 'stop' ||
+      w == 'pause';
+
+  /// «وقف» / «stop»: لازم توقف التشغيل على طول، ومش تتفسر كلام عادي.
+  static bool isStop(String raw) {
+    final String t = AiChat.normalize(raw);
+    if (t.isEmpty) return false;
+    final List<String> w = t.split(' ');
+    if (w.isEmpty) return false;
+    if (_isStopWord(w.first)) return true;
+    if (w.length <= 3 && w.any(_isStopWord)) return true;
+    return false;
+  }
+
+  static String _pick(List<String> list) {
+    if (list.length == 1) return tr(list.first);
+    final int i = math.Random().nextInt(list.length);
+    return tr(list[i]);
+  }
+
+  /// رد محلي جاهز، أو null لو الرسالة محتاجة المساعد الأونلاين.
+  static String? replyFor(String raw) {
+    final String t = AiChat.normalize(raw);
+    if (t.isEmpty || t.length > 70) return null;
+    if (_has(_bye, t)) return _pick(_byeReplies);
+    if (_has(_how, t)) return _pick(_howReplies);
+    if (_has(_greet, t)) return _pick(_greetReplies);
+    if (_has(_thanks, t)) return _pick(_thanksReplies);
+    if (_ok.contains(t)) return _pick(_okReplies);
+    return null;
+  }
+}
+
 /// نتيجة سؤال المساعد: إما نص الرد، أو سبب الفشل بالعربي.
 class AiReply {
   const AiReply({
@@ -6483,6 +7321,62 @@ class JrCmds {
     }
     return null;
   }
+
+  /// «وقف» / «stop» من أي مكان في الجملة القصيرة.
+  static bool isStop(String raw) => JrTalk.isStop(raw);
+
+  static const List<String> _playWords = <String>[
+    'شغل',
+    'شغلي',
+    'شغللي',
+    'شغلها',
+    'تشغيل',
+    'شغلوه',
+    'تشغل',
+    'هتشغل',
+    'play',
+    'افتح',
+    'سمعني',
+    'سمعنى',
+    'تسمعني',
+    'تسمعنى',
+    'ابدا',
+  ];
+
+  /// محاولة تانية بعد التحليل الصارم: بيدوّر على فعل التشغيل ككلمة لوحدها
+  /// في أي مكان في الجملة («عايز تسمعني أغنية كذا»)، ويطلّع اسم الملف منها.
+  /// بترجع null لو الرسالة مش طلب تشغيل.
+  static JrCommand? loose(String raw) {
+    final String t = digits(AiChat.normalize(raw));
+    if (t.isEmpty || t.length > 90) return null;
+    if (isStop(t)) return null;
+    final List<String> words = t.split(' ');
+    int at = -1;
+    for (int i = 0; i < words.length; i++) {
+      if (_playWords.contains(words[i])) {
+        at = i;
+        break;
+      }
+    }
+    if (at < 0) return null;
+    if (t.contains('الصوت') || t.contains('السرعه')) return null;
+    String q = words.skip(at + 1).join(' ').trim();
+    bool changed = true;
+    while (changed) {
+      changed = false;
+      for (final String f in _fillers) {
+        if (q == f) {
+          q = '';
+          changed = true;
+        } else if (q.startsWith('$f ')) {
+          q = q.substring(f.length + 1).trim();
+          changed = true;
+        }
+      }
+    }
+    if (q.isEmpty) return const JrCommand('resume');
+    return JrCommand('play', query: q);
+  }
 }
 
 class JrSearch {
@@ -6548,6 +7442,9 @@ class ChatSession extends ChangeNotifier {
   String? failed;
   List<MediaItem> pending = <MediaItem>[];
 
+  /// آخر أمر تشغيل: اشتغل فعلًا ولا لأ (من غير ما نقرا نص الرد).
+  bool _played = false;
+
   void clearAll() {
     msgs.clear();
     error = null;
@@ -6570,7 +7467,7 @@ class ChatSession extends ChangeNotifier {
     final Timer guard = Timer(const Duration(seconds: 80), () {
       if (!busy) return;
       busy = false;
-      error = 'المساعد خد وقت أطول من اللازم وماردّش. جرّب تاني.';
+      error = tr('المساعد خد وقت أطول من اللازم وماردّش. جرّب تاني.');
       failed = text;
       notifyListeners();
     });
@@ -6583,11 +7480,17 @@ class ChatSession extends ChangeNotifier {
           final String reply = await _runCommand(cmd);
           msgs.add(ChatMsg(reply, false, system: true));
         } else {
-          await _ask(text);
+          // «وقف» والتحية والدردشة الخفيفة بيتنفذوا محليًا على طول.
+          final String? local = await _local(text);
+          if (local != null) {
+            msgs.add(ChatMsg(local, false, system: true));
+          } else {
+            await _ask(text);
+          }
         }
       }
     } catch (e) {
-      error = 'حصلت مشكلة وأنا بنفّذ الطلب: ${jrShort(e)}. جرّب تاني.';
+      error = trf('حصلت مشكلة وأنا بنفّذ الطلب: {}. جرّب تاني.', <Object>[jrShort(e)]);
       failed = text;
     } finally {
       guard.cancel();
@@ -6621,7 +7524,7 @@ class ChatSession extends ChangeNotifier {
     final Timer guard = Timer(const Duration(seconds: 80), () {
       if (!busy) return;
       busy = false;
-      error = 'المساعد خد وقت أطول من اللازم وماردّش. جرّب تاني.';
+      error = tr('المساعد خد وقت أطول من اللازم وماردّش. جرّب تاني.');
       notifyListeners();
     });
     try {
@@ -6631,10 +7534,16 @@ class ChatSession extends ChangeNotifier {
         msgs.add(ChatMsg(reply, false, system: true));
         failed = null;
       } else {
-        await _ask(t);
+        final String? local = await _local(t);
+        if (local != null) {
+          msgs.add(ChatMsg(local, false, system: true));
+          failed = null;
+        } else {
+          await _ask(t);
+        }
       }
     } catch (e) {
-      error = 'حصلت مشكلة وأنا بنفّذ الطلب: ${jrShort(e)}. جرّب تاني.';
+      error = trf('حصلت مشكلة وأنا بنفّذ الطلب: {}. جرّب تاني.', <Object>[jrShort(e)]);
       failed = t;
     } finally {
       guard.cancel();
@@ -6642,6 +7551,22 @@ class ChatSession extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  /// أوامر محلية من غير نت: «وقف» بتوقف التشغيل فورًا،
+  /// والتحية والدردشة الخفيفة بيرد عليها بنفسه.
+  Future<String?> _local(String text) async {
+    if (JrTalk.isStop(text)) {
+      final PlayerEngine p = PlayerEngine.instance;
+      if (p.current == null) return tr('مفيش حاجة شغالة دلوقتي.');
+      await p.pause();
+      return tr('وقفت التشغيل.');
+    }
+    return JrTalk.replyFor(text);
+  }
+
+  /// آخر كام دور بس بيتحفظوا في السياق، عشان الشات يفضل طبيعي
+  /// والطلب ميكبرش لدرجة تبطّئ الرد.
+  static const int _historyLimit = 12;
 
   Future<void> _ask(String text) async {
     if (AiChat.isIdentityQuestion(text)) {
@@ -6651,7 +7576,13 @@ class ChatSession extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    final List<Map<String, String>> history = msgs
+    final List<ChatMsg> said =
+        msgs.where((ChatMsg m) => !m.system).toList();
+    final int from = said.length > _historyLimit
+        ? said.length - _historyLimit
+        : 0;
+    final List<Map<String, String>> history = said
+        .skip(from)
         .map((ChatMsg m) => <String, String>{
               'role': m.mine ? 'user' : 'assistant',
               'content': m.text,
@@ -6661,11 +7592,26 @@ class ChatSession extends ChangeNotifier {
     try {
       reply = await AiChat.ask(history);
     } catch (e) {
-      reply = AiReply(error: 'خطأ غير متوقع: ${jrShort(e)}');
+      reply = AiReply(error: tr('حصلت مشكلة في الاتصال'));
     }
     final String? out = reply.text;
     if (out == null || out.trim().isEmpty) {
-      error = 'المساعد مش قادر يرد — ${reply.error ?? "سبب غير معروف"}. جرّب تاني.';
+      // الرد فشل: لو الرسالة كانت طلب تشغيل، بننفّذه محليًا
+      // بدل ما نعرض خطأ، ولو مش طلب تشغيل بنقول سطر قصير بس.
+      final JrCommand? loose = JrCmds.loose(text);
+      if (loose != null) {
+        _played = false;
+        final String act = await _runCommand(loose);
+        msgs.add(ChatMsg(act, false, system: true));
+        error = null;
+        failed = null;
+        offline = false;
+        notifyListeners();
+        return;
+      }
+      error = reply.offline
+          ? tr('مفيش نت دلوقتي. جرّب تاني.')
+          : tr('مش قادر أرد دلوقتي. جرّب تاني.');
       failed = text;
       offline = reply.offline;
     } else {
@@ -6673,6 +7619,13 @@ class ChatSession extends ChangeNotifier {
       error = null;
       failed = null;
       offline = false;
+      // الرد ظهر، ولو الطلب كان تشغيل ملف بننفّذه كمان.
+      final JrCommand? loose = JrCmds.loose(text);
+      if (loose != null) {
+        _played = false;
+        final String act = await _runCommand(loose);
+        if (_played) msgs.add(ChatMsg(act, false, system: true));
+      }
     }
     notifyListeners();
   }
@@ -6696,18 +7649,18 @@ class ChatSession extends ChangeNotifier {
       startAtMs: at,
     );
     if (PlayerEngine.instance.error != null) {
-      return 'مش قادر يشغّل «${item.name}».';
+      return trf('مش قادر يشغّل «{}».', <Object>[item.name]);
     }
     return at > 0
-        ? 'شغّلت «${item.name}» من حيث وقفت.'
-        : 'شغّلت «${item.name}».';
+        ? trf('شغّلت «{}» من حيث وقفت.', <Object>[item.name])
+        : trf('شغّلت «{}».', <Object>[item.name]);
   }
 
   Future<String> _resumeLast() async {
     final String? path = Store.instance.lastPath;
-    if (path == null) return 'لسه ما شغّلتش حاجة.';
+    if (path == null) return tr('لسه ما شغّلتش حاجة.');
     final MediaItem? item = await itemFromPath(path);
-    if (item == null) return 'الملف اللي كنت شغّله مش موجود على الجهاز.';
+    if (item == null) return tr('الملف اللي كنت شغّله مش موجود على الجهاز.');
     return _play(item);
   }
 
@@ -6728,7 +7681,7 @@ class ChatSession extends ChangeNotifier {
       }
     }
     if (chosen == null) {
-      msgs.add(ChatMsg('تمام، لغيت الاختيار.', false, system: true));
+      msgs.add(ChatMsg(tr('تمام، لغيت الاختيار.'), false, system: true));
       return;
     }
     msgs.add(ChatMsg(await _play(chosen), false, system: true));
@@ -6740,82 +7693,85 @@ class ChatSession extends ChangeNotifier {
       case 'play':
         final List<MediaItem> lib = await _library();
         if (lib.isEmpty) {
-          return 'مفيش ملفات في المكتبة لسه. اضغط تحديث في المكتبة الأول.';
+          return tr('مفيش ملفات في المكتبة لسه. اضغط تحديث في المكتبة الأول.');
         }
         final String q = c.query ?? '';
         final List<MediaItem> ties = JrSearch.topTies(lib, q);
         if (ties.isEmpty) {
-          return 'مفيش ملف اسمه «$q» في مكتبتك.';
+          _played = false;
+          return trf('مفيش ملف اسمه «{}» في مكتبتك.', <Object>[q]);
         }
         if (ties.length > 1) {
           pending = ties.take(5).toList();
           final StringBuffer b =
-              StringBuffer('في أكتر من ملف قريب من «$q»، تقصد أنهي واحد؟');
+              StringBuffer(trf('في أكتر من ملف قريب من «{}»، تقصد أنهي واحد؟', <Object>[q]));
           for (int i = 0; i < pending.length; i++) {
             b.write('\n${i + 1}. ${pending[i].name}');
           }
           return b.toString();
         }
-        return _play(ties.first);
+        final String done = await _play(ties.first);
+        _played = PlayerEngine.instance.error == null;
+        return done;
 
       case 'pause':
-        if (p.current == null) return 'مفيش حاجة شغالة دلوقتي.';
+        if (p.current == null) return tr('مفيش حاجة شغالة دلوقتي.');
         await p.pause();
-        return 'وقفت التشغيل.';
+        return tr('وقفت التشغيل.');
 
       case 'resume':
         if (p.current == null) return _resumeLast();
         await p.resume();
-        return 'كمّلت التشغيل.';
+        return tr('كمّلت التشغيل.');
 
       case 'fwd':
-        if (p.current == null) return 'مفيش حاجة شغالة دلوقتي.';
+        if (p.current == null) return tr('مفيش حاجة شغالة دلوقتي.');
         await p.skip(c.amount ?? 10);
-        return 'قدّمت ${c.amount ?? 10} ثانية.';
+        return trf('قدّمت {} ثانية.', <Object>[c.amount ?? 10]);
 
       case 'back':
-        if (p.current == null) return 'مفيش حاجة شغالة دلوقتي.';
+        if (p.current == null) return tr('مفيش حاجة شغالة دلوقتي.');
         await p.skip(-(c.amount ?? 10));
-        return 'رجّعت ${c.amount ?? 10} ثانية.';
+        return trf('رجّعت {} ثانية.', <Object>[c.amount ?? 10]);
 
       case 'next':
-        if (p.current == null) return 'مفيش حاجة شغالة دلوقتي.';
-        if (p.queue.length < 2) return 'مفيش ملف تاني في القائمة.';
+        if (p.current == null) return tr('مفيش حاجة شغالة دلوقتي.');
+        if (p.queue.length < 2) return tr('مفيش ملف تاني في القائمة.');
         await p.next(auto: false);
-        return 'شغّلت اللي بعده: «${p.current?.name ?? ''}».';
+        return trf('شغّلت اللي بعده: «{}».', <Object>[p.current?.name ?? '']);
 
       case 'prev':
-        if (p.current == null) return 'مفيش حاجة شغالة دلوقتي.';
-        if (p.queue.length < 2) return 'مفيش ملف قبل كده في القائمة.';
+        if (p.current == null) return tr('مفيش حاجة شغالة دلوقتي.');
+        if (p.queue.length < 2) return tr('مفيش ملف قبل كده في القائمة.');
         await p.previous();
-        return 'رجعت لـ «${p.current?.name ?? ''}».';
+        return trf('رجعت لـ «{}».', <Object>[p.current?.name ?? '']);
 
       case 'volup':
         await p.setVolume((p.volume + 0.2).clamp(0.0, 1.0).toDouble());
-        return 'الصوت بقى ${(p.volume * 100).round()}%.';
+        return trf('الصوت بقى {}%.', <Object>[(p.volume * 100).round()]);
 
       case 'voldown':
         await p.setVolume((p.volume - 0.2).clamp(0.0, 1.0).toDouble());
-        return 'الصوت بقى ${(p.volume * 100).round()}%.';
+        return trf('الصوت بقى {}%.', <Object>[(p.volume * 100).round()]);
 
       case 'mute':
         await p.setVolume(0);
-        return 'كتمت الصوت.';
+        return tr('كتمت الصوت.');
 
       case 'volset':
         final double v = ((c.amount ?? 100).toDouble() / 100).clamp(0.0, 1.0);
         await p.setVolume(v);
-        return 'الصوت بقى ${(p.volume * 100).round()}%.';
+        return trf('الصوت بقى {}%.', <Object>[(p.volume * 100).round()]);
 
       case 'speed':
         final double s = ((c.amount ?? 100).toDouble() / 100).clamp(0.5, 2.0);
         await p.setSpeed(s);
-        return 'السرعة بقت ${s.toStringAsFixed(2)}×.';
+        return trf('السرعة بقت {}×.', <Object>[s.toStringAsFixed(2)]);
 
       case 'last':
         return _resumeLast();
     }
-    return 'مش فاهم الأمر ده.';
+    return tr('مش فاهم الأمر ده.');
   }
 }
 
@@ -6893,6 +7849,11 @@ class _ChatScreenState extends State<ChatScreen>
     final bool accepted = await _s.send(text);
     if (!accepted) return; // الكلام بيفضل في الخانة لو مفيش نت
     _input.clear();
+    if (_s.error != null) {
+      // الرد فشل: الرسالة بترجع الخانة عشان يبعتها تاني بضغطة.
+      _input.text = text;
+      _input.selection = TextSelection.collapsed(offset: _input.text.length);
+    }
     if (_listening) await _stopMic();
   }
 
@@ -6924,7 +7885,7 @@ class _ChatScreenState extends State<ChatScreen>
         );
       }
       if (!_speechReady) {
-        jrToast(context, 'التعرف على الصوت مش متاح على الجهاز ده');
+        jrToast(context, tr('التعرف على الصوت مش متاح على الجهاز ده'));
         return;
       }
       setState(() => _listening = true);
@@ -6948,7 +7909,7 @@ class _ChatScreenState extends State<ChatScreen>
       );
     } catch (_) {
       if (mounted) setState(() => _listening = false);
-      jrToast(context, 'مش قادر يفتح المايك');
+      jrToast(context, tr('مش قادر يفتح المايك'));
     }
   }
 
@@ -6992,16 +7953,16 @@ class _ChatScreenState extends State<ChatScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const GoldText('مساعد JR', size: 16),
+                GoldText(tr('مساعد JR'), size: 16),
                 Text(
-                  _s.busy ? 'بيكتب...' : 'شات ذكي + يتحكم في المشغّل',
+                  _s.busy ? tr('بيكتب...') : tr('شات ذكي + يتحكم في المشغّل'),
                   style: const TextStyle(fontSize: 10.5, color: C.muted),
                 ),
               ],
             ),
           ),
           IconButton(
-            tooltip: 'مسح المحادثة',
+            tooltip: tr('مسح المحادثة'),
             onPressed: _s.busy ? null : _s.clearAll,
             icon: const Icon(Icons.delete_outline_rounded,
                 size: 20, color: C.muted),
@@ -7025,9 +7986,9 @@ class _ChatScreenState extends State<ChatScreen>
 
   Widget _buildEmpty() {
     final List<String> hints = <String>[
-      'مين انت؟',
-      'شغل فيديو',
-      'كمّل اللي كنت بتسمعه',
+      tr('مين انت؟'),
+      tr('شغل فيديو'),
+      tr('كمّل اللي كنت بتسمعه'),
     ];
     return Center(
       child: SingleChildScrollView(
@@ -7059,11 +8020,11 @@ class _ChatScreenState extends State<ChatScreen>
               ),
             ),
             const SizedBox(height: 18),
-            const Text('اسأل أي حاجة',
+            Text(tr('اسأل أي حاجة'),
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
-            const Text(
-              'اكتب سؤالك، أو قوله «شغل فيديو كذا» وهو يشغّله. المايك شغال كمان.',
+            Text(
+              tr('اكتب سؤالك، أو قوله «شغل فيديو كذا» وهو يشغّله. المايك شغال كمان.'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12.5, color: C.muted, height: 1.7),
             ),
@@ -7128,8 +8089,8 @@ class _ChatScreenState extends State<ChatScreen>
           ),
           TextButton(
             onPressed: _s.busy ? null : _s.retry,
-            child: const Text(
-              'جرّب تاني',
+            child: Text(
+              tr('جرّب تاني'),
               style: TextStyle(
                   fontSize: 12, color: C.gold, fontWeight: FontWeight.w800),
             ),
@@ -7190,7 +8151,7 @@ class _ChatScreenState extends State<ChatScreen>
                 onSubmitted: (String _) => _send(),
                 style: const TextStyle(fontSize: 14, height: 1.4),
                 decoration: InputDecoration(
-                  hintText: _listening ? 'بتسمعك...' : 'اكتب رسالتك...',
+                  hintText: _listening ? tr('بتسمعك...') : tr('اكتب رسالتك...'),
                   hintStyle: const TextStyle(color: C.muted, fontSize: 13),
                   border: InputBorder.none,
                   isDense: true,
@@ -7302,7 +8263,7 @@ class _Bubble extends StatelessWidget {
       child: GestureDetector(
         onLongPress: () {
           Clipboard.setData(ClipboardData(text: msg.text));
-          jrToast(context, 'اتنسخ');
+          jrToast(context, tr('اتنسخ'));
         },
         child: Container(
           margin: const EdgeInsets.only(bottom: 10),
