@@ -1,0 +1,27 @@
+name: videojr
+description: "Video JR"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  video_player: ^2.9.2
+  shared_preferences: ^2.3.2
+  permission_handler: ^11.3.1
+  speech_to_text: ^7.0.0
+  just_audio: ^0.9.42
+  audio_service: ^0.18.15
+  receive_intent: ^0.2.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
